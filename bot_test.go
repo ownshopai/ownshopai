@@ -195,6 +195,34 @@ func TestWarmHasNoSideEffects(t *testing.T) {
 	}
 }
 
+// "add 2 raw honey" names one product: it is added in Go. On the Windows test PC the model
+// answered it with a product list (search) instead of adding. An ambiguous name still goes to
+// the model.
+func TestAddNNameAddsOneMatch(t *testing.T) {
+	s, _ := setup(t)
+	m := fakeModel{
+		"add 2 raw honey": "call:search_product{query:<escape>honey<escape>}",
+		"add 2 honey":     "call:search_product{query:<escape>honey<escape>}",
+	}
+	b := &Bot{S: s, M: m}
+	say := func(text string) string {
+		var parts []string
+		for _, o := range b.Handle(context.Background(), Inbound{Channel: "fake", Account: "shop1", SenderID: "chat-9", Phone: "+31600000009", Name: "Test Buyer", Text: text}) {
+			parts = append(parts, o.Text)
+		}
+		return strings.Join(parts, "\n")
+	}
+	if got := say("add 2 raw honey"); !strings.Contains(got, "Added 2 x Raw honey") {
+		t.Fatalf("add 2 raw honey: %q", got)
+	}
+	if got := say("Add 1 lavender soap."); !strings.Contains(got, "Added 1 x Lavender soap") {
+		t.Fatalf("add 1 lavender soap: %q", got)
+	}
+	if got := say("add 2 honey"); strings.Contains(got, "Added") {
+		t.Fatalf("an ambiguous name must not be added in Go: %q", got)
+	}
+}
+
 // A slow warm-up (model still loading) must not hold up replies that need no model.
 func TestWarmDoesNotBlockReplies(t *testing.T) {
 	s, _ := setup(t)
