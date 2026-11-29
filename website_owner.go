@@ -231,10 +231,11 @@ func (a *App) linkServiceUp() bool {
 	}
 	linkUpCache.Lock()
 	defer linkUpCache.Unlock()
-	if !linkUpCache.at.IsZero() && time.Since(linkUpCache.at) < 30*time.Second {
+	// a down answer is kept only briefly: a phone's first TLS connection can take more than a second or two
+	if keep := map[bool]time.Duration{true: 30 * time.Second, false: 5 * time.Second}[linkUpCache.up]; !linkUpCache.at.IsZero() && time.Since(linkUpCache.at) < keep {
 		return linkUpCache.up
 	}
-	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
+	ctx, cancel := context.WithTimeout(context.Background(), 6*time.Second)
 	defer cancel()
 	linkUpCache.up, linkUpCache.at = a.Links.Up(ctx), time.Now()
 	return linkUpCache.up

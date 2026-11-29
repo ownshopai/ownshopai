@@ -118,7 +118,7 @@ class MainActivity : Activity() {
                 if (url != loadedUrl) {
                     loadedUrl = url
                     val p = openPath // cleared once that page has loaded (a stale url from before a restart can fail first)
-                    web.loadUrl(if (p != null) url.replace("/?t=", "$p?t=") else url)
+                    web.loadUrl(if (p != null) withPath(url, p) else url)
                     web.visibility = android.view.View.VISIBLE
                     status.visibility = android.view.View.GONE
                     askBattery()
@@ -136,6 +136,15 @@ class MainActivity : Activity() {
             else -> if (loadedUrl == null) status.text = "Starting your shop…"
         }
         ui.postDelayed({ poll() }, 700)
+    }
+
+    // withPath puts a page (with its own ?query and #part) on the start url http://127.0.0.1:port/?t=token
+    private fun withPath(url: String, p: String): String {
+        val tok = url.substringAfter("?t=")
+        val frag = p.substringAfter('#', "")
+        val pq = p.substringBefore('#')
+        val sep = if ('?' in pq) "&" else "?"
+        return url.substringBefore("/?t=") + pq + sep + "t=" + tok + (if (frag.isNotEmpty()) "#$frag" else "")
     }
 
     private fun showStatus() {

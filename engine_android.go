@@ -119,9 +119,11 @@ func engineStart(dataDir, helperDir, modelsDir string) (string, error) {
 	}
 	token := hex.EncodeToString(b)
 	dbPath := filepath.Join(dataDir, "ownshop.db")
-	website := false
+	website := true
 	if st, err := OpenStore(dbPath); err == nil {
-		website = st.Get("android_website") == "on" // the public web chat port: off unless the owner turns it on
+		// the website channel (customer chat on the shop's free link): its listener is 127.0.0.1 only and the
+		// link goes out through the relay, so it is on unless the owner set android_website to "off"
+		website = st.Get("android_website") != "off"
 		st.DB.Close()
 	}
 	sh, err := openShop(ShopOptions{Dir: dataDir, DBPath: dbPath, Listener: ln, Token: token, Website: website, ModelInBackground: true})
