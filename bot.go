@@ -265,6 +265,11 @@ func (b *Bot) Handle(ctx context.Context, in Inbound) []Out {
 		// makes no tool call for a bare number, and the customer got a hand-off.
 		tool, calls = "pick_slot", "go:pick_slot"
 		outs = b.pickSlot(c, n, text)
+	} else if p, n, ok := b.addIntent(text); ok {
+		// "add 2 raw honey": a quantity and a name that fits exactly one product is added in Go;
+		// the small model sometimes answered it with a product list instead.
+		tool, calls = "add_to_order", "go:add"
+		outs = b.add(c, p.Name, strconv.Itoa(n), text)
 	} else if isYes(text) && b.awaitingYes(c) {
 		// The reply asked for exactly "YES": a bare yes with a cart ready to confirm is answered
 		// in Go. The small model often routes a lone YES elsewhere.
@@ -369,6 +374,40 @@ func (b *Bot) Warm(ctx context.Context) {
 		return
 	}
 	b.debug("model warm-up done in %s", time.Since(start).Round(time.Second))
+}
+
+var addRe = regexp.MustCompile(`(?i)^\s*(?:please\s+)?add\s+(\d{1,2})\s*(?:x\s+|pcs\s+|of\s+)?([a-z][a-z0-9 ,'-]*?)[\s.!]*$`)
+
+// addIntent reads "add <n> <name>" when every word of the name is in exactly one product's name.
+func (b *Bot) addIntent(text string) (Product, int, bool) {
+	m := addRe.FindStringSubmatch(text)
+	if m == nil {
+		return Product{}, 0, false
+	}
+	n, _ := strconv.Atoi(m[1])
+	words := strings.Fields(strings.ToLower(strings.ReplaceAll(m[2], ",", " ")))
+	if n <= 0 || len(words) == 0 {
+		return Product{}, 0, false
+	}
+	ps, _ := b.S.Sellable()
+	var hit []Product
+	for _, p := range ps {
+		name := strings.ToLower(p.Name)
+		all := true
+		for _, w := range words {
+			if !strings.Contains(name, w) {
+				all = false
+				break
+			}
+		}
+		if all {
+			hit = append(hit, p)
+		}
+	}
+	if len(hit) != 1 {
+		return Product{}, 0, false
+	}
+	return hit[0], n, true
 }
 
 // awaitingTime: the cart holds a service and no time is booked yet.
