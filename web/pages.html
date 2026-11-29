@@ -697,9 +697,9 @@ show();setInterval(show,1000)})();</script>
 {{define "pubproducts"}}{{template "pubhead" .}}
 <div class="grid grid-cols-2 md:grid-cols-3 gap-3">{{range .Products}}<div class="card card-border bg-base-100 block p-3"><div>{{if .Img}}<img src="/img/{{.SKU}}" alt="" loading="lazy" style="width:100%;aspect-ratio:1;object-fit:cover;border-radius:8px">{{else}}<div style="width:100%;aspect-ratio:1;border-radius:8px;background:var(--field,#eee)"></div>{{end}}
 <div class="mt-2"><strong>{{.Name}}</strong><div>{{$.Cur}} {{printf "%.2f" .Price}}{{if .Minutes}} <span class="muted">· {{.Minutes}} min</span>{{end}}</div>
-{{if .Out}}<div class="muted">Out of stock</div>{{end}}<a class="btn btn-outline btn-sm mt-2 w-full" href="/chat?next=%2Fchat">Order</a></div></div></div>
+{{if .Out}}<div class="muted">Out of stock</div>{{end}}<a class="btn no-underline btn-outline btn-sm mt-2 w-full" href="/chat?next=%2Fchat">Order</a></div></div></div>
 {{else}}<p class="muted">No products yet.</p>{{end}}</div>
-<p class="mt-4">{{if .Me.ID}}<a class="btn btn-primary" href="/chat">Order in the chat</a>{{else}}<a class="btn btn-primary" href="/chat">Sign up to order</a>{{end}}</p>
+<p class="mt-4">{{if .Me.ID}}<a class="btn no-underline btn-primary" href="/chat">Order in the chat</a>{{else}}<a class="btn no-underline btn-primary" href="/chat">Sign up to order</a>{{end}}</p>
 <p class="muted">To order, tell the shop in the chat what you want; it answers right away.</p>
 {{template "pubbottom" .}}{{end}}
 
