@@ -102,7 +102,7 @@ class MainActivity : Activity() {
     private fun poll() {
         val s = State.read(this)
         when (s.optString("phase")) {
-            "running" -> {
+            "running" -> if (!updating) { // during an update the status line shows its progress
                 val url = s.optString("url")
                 if (url != loadedUrl) {
                     loadedUrl = url
