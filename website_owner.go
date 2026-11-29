@@ -102,6 +102,7 @@ func (a *App) websiteRoutes(m *http.ServeMux) {
 		jsonOut(w, 200, map[string]any{"connected": v.Connected, "state": v.State, "last_connected_at": v.LastConnected,
 			"last_error": v.Err, "name": v.Name, "url": u})
 	}))
+	a.linkJSONRoutes(m, need)
 	// Free fixed link: register, verify, claim, release.
 	m.HandleFunc("GET /channels/website/available", need(func(w http.ResponseWriter, r *http.Request) {
 		name := strings.ToLower(strings.TrimSpace(r.URL.Query().Get("name")))
@@ -153,15 +154,15 @@ func (a *App) websiteRoutes(m *http.ServeMux) {
 			return
 		}
 		if err != nil {
-			http.Redirect(w, r, "/settings?msg="+urlQ("Not signed in: "+err.Error())+"#website", http.StatusSeeOther)
+			http.Redirect(w, r, "/webshop?msg="+urlQ("Not signed in: "+err.Error()), http.StatusSeeOther)
 			return
 		}
 		if a.S.Get(setLinkName) != "" {
 			a.Link.Resume() // a link claimed before signing out comes back online
-			http.Redirect(w, r, "/settings?msg="+urlQ("Signed in.")+"#website", http.StatusSeeOther)
+			http.Redirect(w, r, "/webshop?msg="+urlQ("Signed in."), http.StatusSeeOther)
 			return
 		}
-		http.Redirect(w, r, "/settings?msg="+urlQ("Signed in. Now pick the name for your free link.")+"#website", http.StatusSeeOther)
+		http.Redirect(w, r, "/webshop", http.StatusSeeOther)
 	}))
 	m.HandleFunc("POST /channels/website/signout", need(func(w http.ResponseWriter, r *http.Request) {
 		ctx, cancel := context.WithTimeout(r.Context(), 15*time.Second)
@@ -248,7 +249,7 @@ func androidBack(w http.ResponseWriter, err error) {
 	if err != nil {
 		msg = "Not signed in: " + err.Error()
 	}
-	back := "ownshopai://open?path=" + url.QueryEscape("/settings?msg="+url.QueryEscape(msg)+"#website")
+	back := "ownshopai://open?path=" + url.QueryEscape("/webshop?msg="+url.QueryEscape(msg))
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
 	fmt.Fprintf(w, `<!doctype html><meta name="viewport" content="width=device-width,initial-scale=1"><title>OwnShop AI</title>
 <body style="font-family:sans-serif;padding:24px"><p>%s</p><p><a href="%s" style="font-size:1.2em">Back to OwnShop AI</a></p>

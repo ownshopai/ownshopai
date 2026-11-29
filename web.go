@@ -24,6 +24,15 @@ var webFS embed.FS
 var pages = template.Must(template.New("").Funcs(template.FuncMap{
 	"money":   func(v float64) string { return fmt.Sprintf("%.2f", v) },
 	"android": onAndroid, // inside the Android app: no folders to open, no files on a computer
+	// withNoWeb: the same page data without the Web shop card (the Channels screen shows a short one)
+	"withNoWeb": func(d map[string]any) map[string]any {
+		c := make(map[string]any, len(d)+1)
+		for k, v := range d {
+			c[k] = v
+		}
+		c["NoWeb"] = true
+		return c
+	},
 	"label":   func(s string) string { return statusLabel[s] },
 	"steps":   func() []string { return []string{StPaid, StPacked, StShipped, StDone} },
 	"split":   strings.Fields,
@@ -107,6 +116,7 @@ func (a *App) Routes() http.Handler {
 	m.HandleFunc("GET /settings", a.settings)
 	m.HandleFunc("GET /updates", a.updatesPage)
 	m.HandleFunc("POST /settings", a.saveSettings)
+	a.screenRoutes(m)
 	m.HandleFunc("GET /payment-qr", a.serveSetting("qr_path"))
 	m.HandleFunc("GET /products", a.products)
 	a.faqRoutes(m)
@@ -170,7 +180,7 @@ func (a *App) page(w http.ResponseWriter, name string, data map[string]any) {
 	if data["Setup"] == true {
 		data["Steps"] = setupSteps(data["Sells"].(string))
 	}
-	data["Nav"] = append(nav, [2]string{"faq", "FAQ"}, [2]string{"chats", "Chats"}, [2]string{"users", "Users"}, [2]string{"settings", "Settings"})
+	data["Nav"] = append(nav, [2]string{"faq", "FAQ"}, [2]string{"chats", "Chats"}, [2]string{"users", "Users"}, [2]string{"webshop", "Web shop"}, [2]string{"channels", "Channels"}, [2]string{"settings", "Settings"})
 	data["Android"] = onAndroid()
 	if onAndroid() {
 		data["Nav"] = append(data["Nav"].([][2]string), [2]string{"updates", "Updates"})
@@ -190,8 +200,13 @@ func back(w http.ResponseWriter, r *http.Request, path, msg string) {
 
 // ret is where a channel action returns to: the wizard's last step or Settings.
 func ret(r *http.Request) string {
-	if r.URL.Query().Get("ret") == "setup" {
+	switch r.URL.Query().Get("ret") {
+	case "setup":
 		return "/setup/4"
+	case "channels":
+		return "/channels"
+	case "webshop":
+		return "/webshop"
 	}
 	return "/settings"
 }
@@ -563,21 +578,25 @@ func (a *App) savePayment(r *http.Request) error {
 }
 
 func (a *App) saveSettings(w http.ResponseWriter, r *http.Request) {
+	to := "/settings"
+	if r.URL.Query().Get("ret") == "payment" {
+		to = "/payment"
+	}
 	if err := r.ParseMultipartForm(10 << 20); err != nil && err != http.ErrNotMultipart {
-		back(w, r, "/settings", err.Error())
+		back(w, r, to, err.Error())
 		return
 	}
 	var hours map[string]string
 	if r.FormValue("hours_form") != "" { // the booking controls are on the page
 		h, err := parseHoursForm(r)
 		if err != nil {
-			back(w, r, "/settings", err.Error())
+			back(w, r, to, err.Error())
 			return
 		}
 		hours = h
 	}
 	if err := a.savePayment(r); err != nil {
-		back(w, r, "/settings", err.Error())
+		back(w, r, to, err.Error())
 		return
 	}
 	for k, v := range hours {
@@ -589,10 +608,10 @@ func (a *App) saveSettings(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	if msg := copiedMsg(r); msg != "" {
-		back(w, r, "/settings", msg)
+		back(w, r, to, msg)
 		return
 	}
-	back(w, r, "/settings", "Saved.")
+	back(w, r, to, "Saved.")
 }
 
 func (a *App) serveSetting(key string) http.HandlerFunc {

@@ -87,8 +87,8 @@ func TestPaymentChooseOne(t *testing.T) {
 	// Settings lists what is set, with Edit and Remove.
 	app.S.Set("sells", "services")
 	rr = httptest.NewRecorder()
-	h.ServeHTTP(rr, httptest.NewRequest("GET", "/settings", nil))
-	for _, want := range []string{`<strong>UPI</strong><span class="muted">shop@okhdfc</span>`, `href="/settings?pay=bank#payment">Edit</a>`, `name="pay_remove" value="link"`, "+ Add another way to pay"} {
+	h.ServeHTTP(rr, httptest.NewRequest("GET", "/payment", nil))
+	for _, want := range []string{`<strong>UPI</strong><span class="muted">shop@okhdfc</span>`, `href="/payment?pay=bank">Edit</a>`, `name="pay_remove" value="link"`, "+ Add another way to pay"} {
 		if !strings.Contains(rr.Body.String(), want) {
 			t.Fatalf("settings lacks %q", want)
 		}
@@ -188,7 +188,7 @@ func TestSetupReachShowsOnlyPicked(t *testing.T) {
 	if !strings.Contains(b, "@BotFather") || strings.Contains(b, "Connect WhatsApp") || strings.Contains(b, `id="website"`) {
 		t.Fatal("step 4 should set up Telegram only")
 	}
-	if s := get("/settings").Body.String(); !strings.Contains(s, "Connect WhatsApp") || !strings.Contains(s, "@BotFather") {
+	if s := get("/channels").Body.String(); !strings.Contains(s, "Connect WhatsApp") || !strings.Contains(s, "@BotFather") {
 		t.Fatal("Settings shows every channel")
 	}
 }

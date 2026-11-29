@@ -159,7 +159,7 @@ func TestStartOverPages(t *testing.T) {
 	}
 	rr = httptest.NewRecorder()
 	h.ServeHTTP(rr, httptest.NewRequest("GET", "/settings", nil))
-	if b := rr.Body.String(); !strings.Contains(b, "Delete this shop and start a new one") || !strings.Contains(b, `href="/settings#start-over"`) {
+	if b := rr.Body.String(); !strings.Contains(b, "Delete this shop") || !strings.Contains(b, `href="/settings#start-over"`) {
 		t.Fatal("settings section or footer link missing")
 	}
 }

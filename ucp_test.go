@@ -411,7 +411,7 @@ func TestUCPSettingsToggle(t *testing.T) {
 	eq(t, "off", h.s.Get("ucp_enabled"), "")
 	res, _ := http.Get(srv.URL + "/settings")
 	b, _ := io.ReadAll(res.Body)
-	if !strings.Contains(string(b), "Let AI agents shop here") {
+	if !strings.Contains(string(b), "Let AI shopping agents order here") {
 		t.Fatal("settings page lacks the UCP toggle")
 	}
 }

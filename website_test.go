@@ -485,7 +485,7 @@ func TestFreeLinkSignInClaimRelease(t *testing.T) {
 	// the owner page shows the link but no secret
 	app := &App{S: s, Hub: NewHub(nil), Link: &WebLink{S: s, Port: 2008}, Links: fl, Dir: t.TempDir()}
 	rr := httptest.NewRecorder()
-	app.Routes().ServeHTTP(rr, httptest.NewRequest("GET", "/settings", nil))
+	app.Routes().ServeHTTP(rr, httptest.NewRequest("GET", "/webshop", nil))
 	body := rr.Body.String()
 	for _, secret := range []string{"osk_appkey-secret-123"} {
 		if strings.Contains(body, secret) {
@@ -706,11 +706,11 @@ func TestWebsiteCardComingSoonAndNoOldModes(t *testing.T) {
 		linkUpCache.at = time.Time{}
 		linkUpCache.Unlock()
 		rr := httptest.NewRecorder()
-		app.Routes().ServeHTTP(rr, httptest.NewRequest("GET", "/settings", nil))
+		app.Routes().ServeHTTP(rr, httptest.NewRequest("GET", "/webshop", nil))
 		return rr.Body.String()
 	}
 	b := page()
-	if !strings.Contains(b, "Coming soon") || !strings.Contains(b, " disabled>Sign in with Google</button>") {
+	if !strings.Contains(b, "The link service is not reachable right now") || !strings.Contains(toJSON(app.linkState()), `"service_up":false`) {
 		t.Fatal("no Coming soon while the service is down")
 	}
 	for _, gone := range []string{"Quick link", "trycloudflare", "own domain", "Tunnel token", "(recommended)", "cloudflared", "tunnel program", "New tunnel key"} {

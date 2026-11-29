@@ -23,7 +23,7 @@ func TestTokenGateLetsSignInReturnThrough(t *testing.T) {
 func TestAndroidBackPage(t *testing.T) {
 	rec := httptest.NewRecorder()
 	androidBack(rec, nil)
-	if b := rec.Body.String(); !strings.Contains(b, "ownshopai://open?path=%2Fsettings") || !strings.Contains(b, "Signed in") {
+	if b := rec.Body.String(); !strings.Contains(b, "ownshopai://open?path=%2Fwebshop") || !strings.Contains(b, "Signed in") {
 		t.Fatal(b)
 	}
 	rec = httptest.NewRecorder()

@@ -206,8 +206,8 @@ document.getElementById('svcs').addEventListener('click',function(e){if(e.target
 
 {{define "payment"}}<div id="payment"></div>
 {{if and .Pay.Set (not .Setup)}}<div class="payset">{{range .Pay.Set}}<div class="row"><strong>{{.Label}}</strong><span class="muted">{{.Detail}}</span>
-<a href="/settings?pay={{.Key}}#payment">Edit</a><button class="lnk" name="pay_remove" value="{{.Key}}">Remove</button></div>{{end}}
-{{if .Pay.Next}}<p><a href="/settings?pay={{.Pay.Next}}#payment">+ Add another way to pay</a></p>{{end}}</div>{{end}}
+<a href="/payment?pay={{.Key}}">Edit</a><button class="lnk" name="pay_remove" value="{{.Key}}">Remove</button></div>{{end}}
+{{if .Pay.Next}}<p><a href="/payment?pay={{.Pay.Next}}">+ Add another way to pay</a></p>{{end}}</div>{{end}}
 <div class="paycards" role="radiogroup" aria-label="How customers pay">{{range .Pay.Methods}}<label class="paycard"><input type="radio" name="pay_method" value="{{.Key}}" {{if eq .Key $.Pay.Method}}checked{{end}}><span><strong>{{.Label}}</strong><small>{{.Detail}}</small></span></label>{{end}}</div>
 <div class="pp pp-upi"><label>UPI ID</label><input type="text" class="input" name="upi_id" value="{{.V.upi_id}}" placeholder="shop@okhdfc">
 <p class="muted">Each order gets its own UPI QR with the amount filled in.</p>
@@ -232,13 +232,13 @@ document.getElementById('svcs').addEventListener('click',function(e){if(e.target
 {{if .QR}}<p><img src="/channels/whatsapp/{{.Account}}/qr.png" alt="pairing code" width="300" height="300"></p><p class="muted">On the phone: WhatsApp > Settings > Linked devices > Link a device, then point the camera at this code. The code refreshes every few seconds; scan the latest one.</p>{{end}}
 {{else}}<p class="muted">No chat channel connected yet.</p>{{end}}</div>
 {{if or (not .Reach) .Reach.whatsapp}}<div class="card card-border bg-base-100 block p-4 md:p-5 mb-3.5"><form class="row" method="post" action="/channels/whatsapp?ret={{.Ret}}"><input type="hidden" name="account" value="{{.NextWA}}"><button class="btn btn-primary">Connect WhatsApp</button></form>
-<p class="warn alert alert-warning alert-soft">WhatsApp is connected through an unofficial client. Use a spare number, at your own risk: WhatsApp may block numbers that use unofficial clients.</p></div>{{end}}
+<details class="muted"><summary>Learn more</summary><p class="warn alert alert-warning alert-soft">WhatsApp is connected through an unofficial client. Use a spare number, at your own risk: WhatsApp may block numbers that use unofficial clients.</p></details></div>{{end}}
 {{if or (not .Reach) .Reach.telegram}}<form class="card card-border bg-base-100 block p-4 md:p-5 mb-3.5" method="post" action="/channels/telegram?ret={{.Ret}}">
-<p><strong>Connect Telegram</strong> (official, free)</p>
-<ol class="muted"><li>In Telegram, open a chat with <strong>@BotFather</strong>.</li><li>Send <code>/newbot</code>, then choose a name and a username that ends in "bot".</li><li>BotFather replies with a token like <code>123456:ABC...</code>. Copy it and paste it here.</li></ol>
+<p><strong>Telegram</strong> <span class="muted">official, free</span></p>
+<details class="muted mb-2"><summary>Learn more</summary><ol><li>In Telegram, open a chat with <strong>@BotFather</strong>.</li><li>Send <code>/newbot</code>, then choose a name and a username that ends in "bot".</li><li>BotFather replies with a token like <code>123456:ABC...</code>. Copy it and paste it here.</li></ol></details>
 {{if .TG}}<p>Connected bot token: <code>{{.TG}}</code></p>{{end}}
 <div class="row"><input type="password" class="input" name="token" placeholder="123456:ABC..." autocomplete="off"><button class="btn btn-primary">Connect Telegram</button>{{if .TG}}<button class="btn btn-outline" name="remove" value="1">Remove</button>{{end}}</div></form>{{end}}
-{{if or (not .Reach) .Reach.web}}{{template "website" .}}{{end}}
+{{if and (not .NoWeb) (or (not .Reach) .Reach.web)}}{{template "website" .}}{{end}}
 {{end}}
 
 {{define "website"}}{{with .Web}}<div class="card card-border bg-base-100 block p-4 md:p-5 mb-3.5" id="website">
@@ -271,60 +271,164 @@ document.getElementById('svcs').addEventListener('click',function(e){if(e.target
 
 {{define "settings"}}{{template "head" .}}
 <h1>Settings</h1>
+<div class="card card-border bg-base-100 block p-0 mb-3.5"><ul class="menu w-full">
+<li><a href="/webshop" class="justify-between no-underline"><span>Web shop</span><span class="muted">{{with .Web}}{{if eq .State "on"}}online{{else if .LinkHost}}{{.LinkHost}}{{else}}not set up{{end}}{{end}} ›</span></a></li>
+<li><a href="/channels" class="justify-between no-underline"><span>Channels</span><span class="muted">Telegram, WhatsApp ›</span></a></li>
+<li><a href="/payment" class="justify-between no-underline"><span>Payment</span><span class="muted">{{if .Pay.Set}}{{len .Pay.Set}} set{{else}}not set{{end}} ›</span></a></li>
+{{if .Android}}<li><a href="/updates" class="justify-between no-underline"><span>Updates</span><span class="muted">{{.Upd.Version}} ›</span></a></li>{{end}}
+</ul></div>
+<h2>Shop</h2>
 <form class="card card-border bg-base-100 block p-4 md:p-5 mb-3.5" method="post" action="/settings" enctype="multipart/form-data">
 <label>Shop name</label><input type="text" class="input" name="shop_name" value="{{.V.shop_name}}">
 <label>Currency</label><input type="text" class="input" name="currency" value="{{.V.currency}}">
-<label>Address line (on invoice and receipt)</label><input type="text" class="input" name="address" value="{{.V.address}}">
+<label>Address (on receipts)</label><input type="text" class="input" name="address" value="{{.V.address}}">
 <label>Receipt footer</label><input type="text" class="input" name="receipt_footer" value="{{.V.receipt_footer}}">
-<label>Privacy note for your web chat (optional: how you use customers' details, and how to reach you)</label><input type="text" class="input" name="privacy_note" value="{{.V.privacy_note}}" maxlength="300" placeholder="We use your number only for your orders. Questions: shop@example.com">
+<label>Privacy note</label><input type="text" class="input" name="privacy_note" value="{{.V.privacy_note}}" maxlength="300" placeholder="We use your number only for your orders.">
+<details class="muted"><summary>Learn more</summary><p>Shown on your web shop's sign-up: how you use customers' details and how to reach you.</p></details>
 {{template "sells" .}}
-{{if and .V.sells (ne .V.sells "products")}}<h2>Bookings (services)</h2>
+{{if and .V.sells (ne .V.sells "products")}}<h2>Bookings</h2>
 {{template "hours" .}}{{end}}
-<h2>Payment</h2>
-{{template "payment" .}}
-<h2>AI shopping agents (UCP)</h2>
-<label><input type="checkbox" name="ucp_enabled" value="on" {{if eq .V.ucp_enabled "on"}}checked{{end}}> Let AI agents shop here</label><input type="hidden" name="ucp_enabled" value="">
-<p class="muted">Turns on the Universal Commerce Protocol on this computer only (<code>/.well-known/ucp</code>, MCP at <code>/ucp/mcp</code>): an agent can search products, book and place orders, which wait for your Payment received like any other.</p>
-<h2>Sending limits</h2>
-<label>Daily send cap (messages per day, per connected number or bot)</label><input type="number" class="input" name="daily_send_cap" min="0" value="{{if .V.daily_send_cap}}{{.V.daily_send_cap}}{{else}}200{{end}}">
-<p class="muted">The shop only answers people who wrote first, plus updates on their own order. It pauses while "typing", sends at most one message every 2 seconds per chat, and never broadcasts.</p>
-<p><button class="btn btn-primary">Save</button></p></form>
-<h2>Chat channels</h2>
-{{template "channels" .}}
-<div id="always-on" hidden><h2>Always on (Android)</h2>
+<h2>More</h2>
+<label><input type="checkbox" name="ucp_enabled" value="on" {{if eq .V.ucp_enabled "on"}}checked{{end}}> Let AI shopping agents order here</label><input type="hidden" name="ucp_enabled" value="">
+<details class="muted"><summary>Learn more</summary><p>Turns on the Universal Commerce Protocol on this device only (<code>/.well-known/ucp</code>, MCP at <code>/ucp/mcp</code>): an agent can search products, book and place orders, which wait for your Payment received like any other.</p></details>
+<label>Messages per day (per number or bot)</label><input type="number" class="input" name="daily_send_cap" min="0" value="{{if .V.daily_send_cap}}{{.V.daily_send_cap}}{{else}}200{{end}}">
+<details class="muted"><summary>Learn more</summary><p>The shop only answers people who wrote first, plus updates on their own order. It pauses while "typing", sends at most one message every 2 seconds per chat, and never broadcasts.</p></details>
+<p class="mt-3"><button class="btn btn-primary">Save</button></p></form>
+<div id="always-on" hidden><h2>Always on</h2>
 <div class="card card-border bg-base-100 block p-4 md:p-5 mb-3.5"><p id="always-on-state"></p>
-<p class="muted">The shop answers customers only while it runs. Let it run in the background without limits: on Motorola, Settings &gt; Battery &gt; App battery usage &gt; OwnShop AI &gt; Unrestricted (other phones: App info &gt; Battery).</p>
-<div class="row"><button type="button" class="btn btn-primary" id="always-on-ask">Allow running all the time</button><button type="button" class="btn btn-outline" onclick="OwnShopApp.openBatterySettings()">Open battery settings</button></div></div></div>
+<div class="row"><button type="button" class="btn btn-primary" id="always-on-ask">Allow running all the time</button><button type="button" class="btn btn-outline" onclick="OwnShopApp.openBatterySettings()">Battery settings</button></div>
+<details class="muted"><summary>Learn more</summary><p>The shop answers customers only while it runs. On Motorola: Settings &gt; Battery &gt; App battery usage &gt; OwnShop AI &gt; Unrestricted (other phones: App info &gt; Battery).</p></details></div></div>
 <script>(function(){if(!window.OwnShopApp)return;var d=document.getElementById('always-on'),s=document.getElementById('always-on-state'),b=document.getElementById('always-on-ask');
-function show(){var ok=OwnShopApp.unrestricted();s.innerHTML=ok?'<b>On:</b> battery optimisation is off for OwnShop AI.':'<b>Off:</b> the phone may stop the shop to save battery.';b.hidden=ok}
+function show(){var ok=OwnShopApp.unrestricted();s.innerHTML=ok?'<b>On</b>':'<b>Off:</b> the phone may stop the shop to save battery.';b.hidden=ok}
 b.onclick=function(){OwnShopApp.askUnrestricted()};d.hidden=false;show();document.addEventListener('visibilitychange',show)})();</script>
 <h2 id="diagnostics">Diagnostics</h2>
-<div class="card card-border bg-base-100 block p-4 md:p-5 mb-3.5">{{if .Uptime}}<p id="uptime"><b>{{.Uptime}}</b></p>{{end}}<p class="muted">The last 200 lines of the shop's log, for support. Folder names are hidden.</p>
+<div class="card card-border bg-base-100 block p-4 md:p-5 mb-3.5">{{if .Uptime}}<p id="uptime">{{.Uptime}}</p>{{end}}
+<details id="diag"><summary>Show the log</summary>
 <pre id="diag-log" style="max-height:20em;overflow:auto;white-space:pre-wrap;font-size:.8em">Loading...</pre>
-<div class="row"><button type="button" class="btn btn-primary" id="diag-copy">Copy</button><button type="button" class="btn btn-outline" id="diag-share" hidden>Share logs</button><button type="button" class="btn btn-outline" id="diag-reload">Reload</button></div></div>
+<div class="row"><button type="button" class="btn btn-primary" id="diag-copy">Copy</button><button type="button" class="btn btn-outline" id="diag-share" hidden>Share logs</button><button type="button" class="btn btn-outline" id="diag-reload">Reload</button></div>
+<p class="muted">The last 200 lines, for support. Folder names are hidden.</p></details></div>
 <script>(function(){var p=document.getElementById('diag-log'),c=document.getElementById('diag-copy'),s=document.getElementById('diag-share');
 function load(){fetch('/diagnostics/log').then(function(r){return r.text()}).then(function(t){p.textContent=t||'(empty)';p.scrollTop=p.scrollHeight}).catch(function(){p.textContent='Could not read the log.'})}
 c.onclick=function(){var t=p.textContent,done=function(){c.textContent='Copied';setTimeout(function(){c.textContent='Copy'},2000)};
 if(navigator.clipboard&&navigator.clipboard.writeText){navigator.clipboard.writeText(t).then(done,function(){sel()})}else sel();
 function sel(){var a=document.createElement('textarea');a.value=t;document.body.appendChild(a);a.select();document.execCommand('copy');a.remove();done()}};
 if(window.OwnShopApp&&OwnShopApp.shareText){s.hidden=false;s.onclick=function(){OwnShopApp.shareText('OwnShop AI log',p.textContent)}}
-document.getElementById('diag-reload').onclick=load;load()})();</script>
-<h2 id="updates">Updates</h2>
-{{if .Android}}<div class="card card-border bg-base-100 block p-4 md:p-5 mb-3.5"><p>You have OwnShop AI version <b>{{.Upd.Version}}</b>. <a class="link" href="/updates">Check for updates</a></p></div>{{else}}
-<div class="card card-border bg-base-100 block p-4 md:p-5 mb-3.5"><p>You have OwnShop AI version <b>{{.Upd.Version}}</b>.</p>
+document.getElementById('diag-reload').onclick=load;document.getElementById('diag').addEventListener('toggle',function(){if(this.open)load()})})();</script>
+{{if not .Android}}<h2 id="updates">Updates</h2>
+<div class="card card-border bg-base-100 block p-4 md:p-5 mb-3.5"><p>Version <b>{{.Upd.Version}}</b></p>
 {{if eq .Upd.State "checking"}}<p class="muted">Looking for a new version...</p>
-{{else if eq .Upd.State "downloading"}}<p>Downloading the new version{{if ge .Upd.Percent 0}}: {{.Upd.Percent}}%{{end}}. Please keep this window open and the computer on.</p>
+{{else if eq .Upd.State "downloading"}}<p>Downloading the new version{{if ge .Upd.Percent 0}}: {{.Upd.Percent}}%{{end}}. Keep this window open.</p>
 {{else if eq .Upd.State "installing"}}<p>{{.Upd.Note}}</p>
 {{else if eq .Upd.State "done"}}<p>{{.Upd.Note}}</p>
 {{else}}{{if eq .Upd.State "error"}}<p class="warn alert alert-warning alert-soft">{{.Upd.Err}}</p>{{end}}
-{{if .Upd.Newer}}<p><b>A new version is ready: {{.Upd.Latest}}.</b></p>{{if .Upd.Notes}}<p class="muted">What is new: {{.Upd.Notes}}</p>{{end}}
-<p class="muted">Updating keeps your shop, products, orders and chats. OwnShop AI closes for about a minute and opens again by itself. The download is large (about 700 MB). On a Mac it opens the download for you to drag into Applications.</p>
+{{if .Upd.Newer}}<p><b>New version: {{.Upd.Latest}}.</b></p>{{if .Upd.Notes}}<p class="muted">{{.Upd.Notes}}</p>{{end}}
+<details class="muted"><summary>Learn more</summary><p>Updating keeps your shop, products, orders and chats. OwnShop AI closes for about a minute and opens again by itself. The download is about 700 MB. On a Mac it opens the download for you to drag into Applications.</p></details>
 <form class="row" method="post" action="/update/install"><button class="btn btn-primary">Update now</button></form>
 {{else if .Upd.Latest}}<p class="muted">You have the newest version.</p>{{end}}
 <form class="row" method="post" action="/update/check"><button class="btn btn-outline">Check for updates</button></form>{{end}}</div>{{end}}
 <h2 id="start-over">Start over</h2>
-<div class="card card-border bg-base-100 block p-4 md:p-5 mb-3.5"><p class="muted">Done testing? A backup of your data is saved first in the backups folder, so nothing is lost for good.</p>
-<div class="row"><a class="btn btn-outline" href="/start-over/clear">Clear test data</a><a class="btn btn-outline" href="/start-over/reset">Delete this shop and start a new one</a></div></div>
+<div class="card card-border bg-base-100 block p-4 md:p-5 mb-3.5">
+<div class="row"><a class="btn btn-outline no-underline" href="/start-over/clear">Clear test data</a><a class="btn btn-outline no-underline" href="/start-over/reset">Delete this shop</a></div>
+<details class="muted"><summary>Learn more</summary><p>A backup of your data is saved first in the backups folder, so nothing is lost for good.</p></details></div>
+{{template "foot" .}}{{end}}
+
+{{define "paymentpage"}}{{template "head" .}}
+<p><a class="link" href="/settings">‹ Settings</a></p><h1>Payment</h1>
+<form class="card card-border bg-base-100 block p-4 md:p-5 mb-3.5" method="post" action="/settings?ret=payment" enctype="multipart/form-data">
+{{template "payment" .}}
+<p class="mt-3"><button class="btn btn-primary">Save</button></p></form>
+{{template "foot" .}}{{end}}
+
+{{define "channelspage"}}{{template "head" .}}
+<h1>Channels</h1>
+<a href="/webshop" class="card card-border bg-base-100 block p-4 md:p-5 mb-3.5 no-underline"><div class="row"><strong>Web shop</strong>{{with .Web}}<span class="badge badge-ghost h-auto min-h-6">{{if eq .State "on"}}online{{else if eq .State "starting"}}connecting{{else if .LinkHost}}offline{{else}}not set up{{end}}</span>{{end}}<span class="muted ml-auto">›</span></div>
+<p class="muted">{{with .Web}}{{if .LinkHost}}https://{{.LinkHost}}{{else}}Your free link: yourname.{{$.LinkDomain}}{{end}}{{else}}Your free shop link{{end}}</p></a>
+{{template "channels" (withNoWeb .)}}
+{{template "foot" .}}{{end}}
+
+{{define "webshop"}}{{template "head" .}}
+<h1>Web shop</h1>
+{{if not .Web}}<div class="card card-border bg-base-100 block p-4 md:p-5 mb-3.5"><p class="muted">The web shop is not running in this mode.</p></div>{{else}}
+{{if .LinkOff}}<p class="warn alert alert-warning alert-soft">This link (https://{{.Web.LinkHost}}) is off: {{.LinkOff}}. Questions: <a href="mailto:io@deemwar.com">io@deemwar.com</a></p>{{end}}
+<div class="card card-border bg-base-100 block p-4 md:p-5 mb-3.5" id="ws">
+<ul class="steps w-full text-xs mb-3" id="ws-steps">
+<li class="step" data-s="signin">Sign in</li><li class="step" data-s="name">Pick a name</li><li class="step" data-s="reserve">Reserving</li><li class="step" data-s="connect">Connecting</li><li class="step" data-s="online">Online</li></ul>
+<div id="ws-busy" class="row" hidden><span class="loading loading-spinner"></span><span id="ws-busy-t"></span></div>
+<p class="warn alert alert-warning alert-soft" id="ws-err" hidden></p>
+<div id="ws-retry" hidden><button type="button" class="btn btn-primary" id="ws-retry-b">Retry</button></div>
+<div id="p-down" hidden><p>The link service is not reachable right now.</p><button type="button" class="btn btn-primary" onclick="tick()">Retry</button></div>
+<form id="p-signin" hidden method="post" action="/channels/website/signin?ret=webshop"><p class="muted">Sign in once with Google. Free.</p><button class="btn btn-primary">Sign in with Google</button>
+<details class="muted"><summary>Learn more</summary><p>The OwnShop AI link service carries the chat between your customers and this device: nothing to install, no router settings. By continuing you accept the <a class="link" href="https://ownshopai.store/terms/" target="_blank" rel="noopener">Terms</a> and the <a class="link" href="https://ownshopai.store/privacy/" target="_blank" rel="noopener">Privacy policy</a>.</p></details></form>
+<form id="p-name" hidden><div class="join w-full"><input type="text" class="input join-item flex-1 min-w-0" id="ws-name" placeholder="myshop" autocomplete="off" autocapitalize="none"><span class="btn join-item no-animation pointer-events-none">.{{.LinkDomain}}</span></div>
+<p class="row text-sm" id="ws-avail">&nbsp;</p><button class="btn btn-primary" id="ws-get" disabled>Get my link</button></form>
+<div id="p-online" hidden><p class="text-lg"><a class="link font-bold" id="ws-url" target="_blank" rel="noopener"></a></p>
+<p><img id="ws-qr" alt="QR code of your shop link" width="240" height="240"></p>
+<div class="row"><button type="button" class="btn btn-primary" id="ws-copy">Copy</button><button type="button" class="btn btn-outline" id="ws-share" hidden>Share</button><button type="button" class="btn btn-outline" id="ws-dl" hidden>Download QR</button></div></div>
+<div id="p-off" hidden><p>Your link <b id="ws-host"></b> is offline.</p><button type="button" class="btn btn-primary" id="ws-start">Put online</button></div>
+</div>
+{{if .Web.LinkHost}}<details class="mb-3.5"><summary class="muted">More</summary><div class="row mt-2">
+<form method="post" action="/channels/website/stop?ret=webshop"><button class="btn btn-outline">Take offline</button></form>
+<form method="post" action="/channels/website/release?ret=webshop" onsubmit="return confirm('Release https://{{.Web.LinkHost}}? Someone else can take the name and your QR codes stop working.')"><button class="btn btn-outline">Release this link</button></form>
+{{if .SignedIn}}<form method="post" action="/channels/website/signout?ret=webshop"><button class="btn btn-outline">Sign out</button></form>{{end}}</div></details>{{else if .SignedIn}}<details class="mb-3.5"><summary class="muted">More</summary><form class="mt-2" method="post" action="/channels/website/signout?ret=webshop"><button class="btn btn-outline">Sign out</button></form></details>{{end}}
+<script>
+const $ = i => document.getElementById(i);
+let st = null, busy = null, err = null, want = '';
+const ORDER = ['signin', 'name', 'reserve', 'connect', 'online'];
+function step(cur) {
+  const k = ORDER.indexOf(cur);
+  document.querySelectorAll('#ws-steps .step').forEach((li, i) => li.classList.toggle('step-primary', i <= k));
+}
+function show(panel) { ['p-down','p-signin','p-name','p-online','p-off'].forEach(p => $(p).hidden = p !== panel); }
+function render() {
+  $('ws-busy').hidden = !busy; $('ws-busy-t').textContent = busy || '';
+  $('ws-err').hidden = !err; $('ws-err').textContent = err || ''; $('ws-retry').hidden = !err;
+  if (busy) { show(null); return; }
+  if (!st) return;
+  if (!st.host && !st.service_up) { step('signin'); show('p-down'); return; }
+  if (!st.signed_in && !st.host) { step('signin'); show(err ? null : 'p-signin'); return; }
+  if (!st.host) { step('name'); show(err ? null : 'p-name'); return; }
+  if (st.connected) { step('online'); show('p-online'); $('ws-url').textContent = st.url; $('ws-url').href = st.url; if (!$('ws-qr').src) $('ws-qr').src = '/channels/website/qr.png?' + Date.now(); return; }
+  if (st.state === 'starting') { step('connect'); show(null); $('ws-busy').hidden = false; $('ws-busy-t').textContent = 'Connecting ' + st.host + '…'; return; }
+  step('connect'); $('ws-host').textContent = st.host; show('p-off');
+  if (st.off) { err = 'This link is off: ' + st.off; $('ws-err').hidden = false; $('ws-err').textContent = err; }
+  else if (st.state === 'error' && st.error) { $('ws-err').hidden = false; $('ws-err').textContent = st.error; }
+}
+async function tick() { try { st = await (await fetch('/channels/website/state')).json(); } catch (e) {} render(); }
+let at;
+$('ws-name').oninput = () => {
+  clearTimeout(at); const v = $('ws-name').value.trim().toLowerCase(); $('ws-get').disabled = true;
+  if (!v) { $('ws-avail').innerHTML = '&nbsp;'; return; }
+  $('ws-avail').innerHTML = '<span class="loading loading-spinner loading-xs"></span> Checking…';
+  at = setTimeout(async () => {
+    try {
+      const j = await (await fetch('/channels/website/available?name=' + encodeURIComponent(v))).json();
+      if ($('ws-name').value.trim().toLowerCase() !== v) return;
+      $('ws-avail').textContent = j.available ? ('Available: https://' + j.hostname) : ('Taken or not allowed' + (j.reason ? ': ' + j.reason : ''));
+      $('ws-avail').className = 'row text-sm ' + (j.available ? 'text-success' : 'text-error');
+      $('ws-get').disabled = !j.available;
+    } catch (e) { $('ws-avail').textContent = 'Could not check the name.'; }
+  }, 350);
+};
+async function claim(name) {
+  want = name; err = null; busy = 'Reserving ' + name + '.{{.LinkDomain}}…'; step('reserve'); render();
+  let j;
+  try { const f = new FormData(); f.append('name', name); j = await (await fetch('/channels/website/claim.json', {method: 'POST', body: new URLSearchParams(f)})).json(); }
+  catch (e) { j = {ok: false, error: 'the shop page did not answer'}; }
+  busy = null;
+  if (!j.ok) { err = (j.step === 'connect' ? 'Reserved, but not connected: ' : 'Not reserved: ') + j.error; step(j.step === 'connect' ? 'connect' : 'reserve'); render(); return; }
+  step('connect'); busy = 'Connecting ' + j.host + '…'; render();
+  for (let i = 0; i < 40; i++) { await new Promise(r => setTimeout(r, 750)); await tick(); if (st && st.connected) { busy = null; location.replace('/webshop'); return; } busy = 'Connecting ' + j.host + '…'; render(); }
+  busy = null; err = 'Not connected yet' + (st && st.error ? ': ' + st.error : '') + '.'; render();
+}
+$('p-name').onsubmit = e => { e.preventDefault(); const v = $('ws-name').value.trim().toLowerCase(); if (v) claim(v); };
+$('ws-retry-b').onclick = () => { err = null; if (st && st.host) start(); else { render(); tick(); } };
+async function start() { err = null; busy = 'Connecting…'; render(); try { await fetch('/channels/website/start.json', {method: 'POST'}); } catch (e) {} busy = null; tick(); }
+$('ws-start').onclick = start;
+$('ws-copy').onclick = () => { navigator.clipboard.writeText(st.url); $('ws-copy').textContent = 'Copied'; setTimeout(() => $('ws-copy').textContent = 'Copy', 2000); };
+if (window.OwnShopApp && OwnShopApp.shareText) { $('ws-share').hidden = false; $('ws-share').onclick = () => OwnShopApp.shareText({{.Shop}}, st.url); }
+if (window.OwnShopApp && OwnShopApp.saveImage) { $('ws-dl').hidden = false; $('ws-dl').onclick = async () => { const b = await (await fetch('/channels/website/qr.png')).blob(), r = new FileReader(); r.onload = () => OwnShopApp.saveImage('ownshop-link-qr.png', r.result.split(',')[1]); r.readAsDataURL(b); }; }
+tick(); setInterval(() => { if (!busy) tick(); }, 3000);
+</script>{{end}}
 {{template "foot" .}}{{end}}
 
 {{define "startover"}}{{template "head" .}}
