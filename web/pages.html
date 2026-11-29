@@ -266,6 +266,18 @@ document.getElementById('svcs').addEventListener('click',function(e){if(e.target
 <p><button>Save</button></p></form>
 <h2>Chat channels</h2>
 {{template "channels" .}}
+<h2 id="updates">Updates</h2>
+<div class="card"><p>You have OwnShop AI version <b>{{.Upd.Version}}</b>.</p>
+{{if eq .Upd.State "checking"}}<p class="muted">Looking for a new version...</p>
+{{else if eq .Upd.State "downloading"}}<p>Downloading the new version{{if ge .Upd.Percent 0}}: {{.Upd.Percent}}%{{end}}. Please keep this window open and the computer on.</p>
+{{else if eq .Upd.State "installing"}}<p>{{.Upd.Note}}</p>
+{{else if eq .Upd.State "done"}}<p>{{.Upd.Note}}</p>
+{{else}}{{if eq .Upd.State "error"}}<p class="warn">{{.Upd.Err}}</p>{{end}}
+{{if .Upd.Newer}}<p><b>A new version is ready: {{.Upd.Latest}}.</b></p>{{if .Upd.Notes}}<p class="muted">What is new: {{.Upd.Notes}}</p>{{end}}
+<p class="muted">Updating keeps your shop, products, orders and chats. OwnShop AI closes for about a minute and opens again by itself. The download is large (about 700 MB). On a Mac it opens the download for you to drag into Applications.</p>
+<form class="row" method="post" action="/update/install"><button>Update now</button></form>
+{{else if .Upd.Latest}}<p class="muted">You have the newest version.</p>{{end}}
+<form class="row" method="post" action="/update/check"><button class="ghost">Check for updates</button></form>{{end}}</div>
 <h2 id="start-over">Start over</h2>
 <div class="card"><p class="muted">Done testing? A backup of your data is saved first in the backups folder, so nothing is lost for good.</p>
 <div class="row"><a class="btn" href="/start-over/clear">Clear test data</a><a class="btn" href="/start-over/reset">Delete this shop and start a new one</a></div></div>

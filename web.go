@@ -133,6 +133,7 @@ func (a *App) Routes() http.Handler {
 	a.webchatRoutes(m)
 	a.usersRoutes(m)
 	a.websiteRoutes(m)
+	a.updateRoutes(m)
 	a.folderRoutes(m)
 	return a.hideDirInRedirects(m)
 }
@@ -428,6 +429,11 @@ var settingKeys = []string{"shop_name", "address", "currency", "receipt_footer",
 func (a *App) settings(w http.ResponseWriter, r *http.Request) {
 	d := map[string]any{"V": a.values(append(settingKeys, "qr_path", "upi_id", "upi_name", "pay_note")...), "H": a.hoursForm(), "Msg": r.URL.Query().Get("msg"), "Ret": "settings", "Refresh": a.pairing(), "Pay": a.payForm(r.URL.Query().Get("pay"), false)}
 	a.channelData(d)
+	uv := theUpdater.view()
+	d["Upd"] = uv
+	if uv.State == "downloading" || uv.State == "checking" { // the card shows progress, so reload it
+		d["Refresh"] = true
+	}
 	a.page(w, "settings", d)
 }
 

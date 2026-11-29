@@ -59,3 +59,7 @@ Download the new setup file and run it the same way. It stops the running shop, 
 - **Windows blocked the file and there is no Run anyway.** Your computer may be managed by a company policy that only allows approved programs. Ask whoever manages the computer.
 
 To remove the program later, see [Troubleshooting and FAQ](/manual/troubleshooting/#uninstall).
+
+## Updating
+
+Open **Settings > Updates** in OwnShop AI and press **Check for updates**. If there is a newer version, press **Update now**: it downloads the new version, checks it, installs it and opens OwnShop AI again. Your shop, products, orders and chats are kept. (From a terminal: `ownshop update`; `ownshop update --check` only looks.) On a Mac the download opens and you drag OwnShop AI onto Applications.
