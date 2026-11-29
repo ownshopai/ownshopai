@@ -366,7 +366,12 @@ document.getElementById('diag-reload').onclick=load;load()})();</script>
 {{if eq .Sells "services"}}<div role="tablist" class="tabs tabs-box mb-4 w-fit max-w-full">{{range $t := (list "upcoming" "past" "cancelled")}}<a role="tab" href="/orders?show={{$t}}" class="tab min-h-11{{if eq $t $.Show}} tab-active{{end}}"{{if eq $t $.Show}} aria-selected="true"{{end}}>{{title $t}} <span class="ml-1.5 opacity-60">{{index $.Counts $t}}</span></a>{{end}}</div>
 {{range $o := .Orders}}{{template "booking" (dict "O" $o "D" $)}}{{else}}<div class="card card-border bg-base-100 block p-4 muted">No {{.Show}} bookings.</div>{{end}}
 {{if .Freed}}<h2>Cancelled, time still ahead</h2><div class="opacity-70">{{range $o := .Freed}}{{template "booking" (dict "O" $o "D" $)}}{{end}}</div>{{end}}
-{{else}}{{range $o := .Orders}}<div class="card card-border bg-base-100 block p-4 md:p-5 mb-3.5" id="order-{{$o.ID}}">
+{{else}}<div role="tablist" class="tabs tabs-box mb-4 w-fit max-w-full">{{range $t := (list "open" "done" "cancelled")}}<a role="tab" href="/orders?show={{$t}}" class="tab min-h-11{{if eq $t $.Show}} tab-active{{end}}"{{if eq $t $.Show}} aria-selected="true"{{end}}>{{title $t}} <span class="ml-1.5 opacity-60">{{index $.Counts $t}}</span></a>{{end}}</div>
+{{range $o := .Orders}}<div class="card card-border bg-base-100 block p-4 mb-3" id="order-{{$o.ID}}">
+<div class="flex items-start justify-between gap-3"><div class="order-2 flex flex-none flex-col items-end gap-1"><span class="badge badge-ghost h-auto min-h-6">{{$o.StatusLabel}}</span><strong class="whitespace-nowrap">{{$.Cur}} {{money $o.Total}}</strong></div><div class="order-1 min-w-0"><p class="m-0 font-semibold">{{or $o.Customer.Name $o.Customer.Phone}}</p>
+<p class="m-0">{{range $i, $it := $o.Items}}{{if $i}}, {{end}}{{$it.Qty}} × {{$it.Name}}{{end}}</p>
+<p class="muted m-0">#{{$o.ID}} · {{$o.Created}}{{if $o.SlotLabel}} · {{$o.SlotLabel}}{{end}}{{if eq $o.Channel "ucp"}} · From an AI agent (UCP){{end}}</p></div></div>
+<details class="mt-2"><summary class="btn btn-ghost btn-sm max-md:btn-md -ml-2">Manage</summary><div class="pt-2">
 <div class="row"><strong>{{if eq $.Sells "services"}}Booking{{else}}Order{{end}} {{$o.ID}}</strong><span class="badge badge-ghost h-auto min-h-6">{{$o.StatusLabel}}</span>{{if eq $o.Channel "ucp"}}<span class="badge badge-ghost h-auto min-h-6">From an AI agent (UCP)</span>{{end}}
 <span class="muted">{{$o.Customer.Name}} {{with index $.PubPhones $o.Customer.Phone}}{{.}} (web, not verified){{else}}{{$o.Customer.Phone}}{{if $o.Customer.Channel}} ({{$o.Customer.Channel}}){{end}}{{end}} - {{$o.Created}}{{if $o.SlotLabel}} - delivery {{$o.SlotLabel}}{{end}}</span></div>
 <ul class="my-2 list-none p-0 md:hidden">{{range $o.Items}}<li>{{.Name}} · {{.Qty}} × {{$.Cur}} {{money .Price}}</li>{{end}}<li class="mt-1"><strong>Total {{$.Cur}} {{money $o.Total}}</strong> <span class="muted">{{$o.Invoice}}{{if $o.Paid}} paid {{$o.PaidAt}}{{else}} unpaid{{end}}</span></li></ul>
@@ -380,7 +385,8 @@ document.getElementById('diag-reload').onclick=load;load()})();</script>
 <form class="row" method="post" action="/orders/{{$o.ID}}/deliver" style="margin-top:8px"><span class="muted">Deliver to{{if $o.MapURL}} (<a href="{{$o.MapURL}}" target="_blank">map</a>){{end}}</span><input type="text" class="input" name="deliver_to" value="{{$o.DeliverTo}}" placeholder="No address yet"><button class="btn btn-outline">Save</button></form>
 {{if $o.Receipt}}<p class="muted">Receipt: <a href="/orders/{{$o.ID}}/receipt.png" target="_blank">view</a> - <a href="/orders/{{$o.ID}}/receipt.png?download=1">download</a></p>{{end}}
 <form class="row" method="post" action="/orders/{{$o.ID}}/reply" style="margin-top:8px"><input type="text" class="input" name="text" placeholder="Reply to {{$o.Customer.Name}}"><button class="btn btn-outline">Send</button></form>
-</div>{{else}}<div class="card card-border bg-base-100 block p-4 md:p-5 mb-3.5 muted">No orders yet.</div>{{end}}{{end}}
+</div></details>
+</div>{{else}}<div class="card card-border bg-base-100 block p-4 mb-3 muted">No {{.Show}} orders.</div>{{end}}{{end}}
 {{template "foot" .}}{{end}}
 
 {{define "booking"}}<div class="card card-border bg-base-100 block p-4 mb-3" id="order-{{$.O.ID}}">
@@ -468,7 +474,7 @@ document.getElementById('diag-reload').onclick=load;load()})();</script>
 </style></head>
 <body><header><strong>{{.Shop}}</strong>{{if .In}}<span class="muted">Web chat as {{.User.DisplayName}} ({{.User.Username}})</span> <a href="#" id="logout">Log out</a>{{end}}</header><main>
 {{if .In}}<div class="wc"><div class="wcmsgs" id="msgs"></div>
-<form class="wcbar" id="f"><input type="text" id="t" placeholder="Type a message" autocomplete="off" autofocus><button>Send</button></form>
+<form class="wcbar" id="f"><input type="text" class="input flex-1" id="t" placeholder="Type a message" autocomplete="off" autofocus><button>Send</button></form>
 <div class="wcbar"><button type="button" class="ghost" id="loc">Share location</button><input type="text" id="ll" placeholder="or type lat,lng"><button type="button" class="ghost" id="llsend">Send location</button></div>
 <p class="muted" id="err"></p></div>
 <script>
@@ -541,25 +547,26 @@ document.getElementById('login').onsubmit = async e => {
 #offline, #shopoff { display:none; background:#fff3cd; color:#5c4400; padding:8px 10px; border-radius:8px; margin-bottom:8px; }
 .hide { display:none !important; }
 </style></head>
-<body><header><strong>{{if .Shop}}{{.Shop}}{{else}}Shop chat{{end}}</strong><span class="muted" id="who"></span> <a href="#" id="notme" class="hide">Not you? Start again</a><nav id="pubnav" class="hide" style="display:flex;gap:14px;margin-top:6px"><a href="/">Products</a><a href="/orders">My orders</a><a href="/chat">Chat</a></nav></header><main>
+{{template "pubtop" .}}
+<p class="muted text-sm mb-2 hide" id="wholine">Signed in as <span id="who"></span> · <a href="#" id="notme" class="link">Not you? Start again</a></p>
 <div id="offline">You are offline. Messages will load again when you are back online.</div>
 <div id="shopoff" style="display:none">This shop is offline right now. It will reply when it is back.</div>
-<form class="card hide" id="signin" style="max-width:380px;margin:0 auto">
+<form class="card card-border bg-base-100 block p-4 md:p-5 mx-auto max-w-sm hide" id="signin">
 <h1>Sign up</h1><p class="muted">Type your phone number or email (one is enough) so the shop knows who you are. No password. Then see the products, your orders, and chat with the shop.</p>
-<label>Phone number</label><input type="tel" id="phone" autocomplete="tel" placeholder="+1 555 123 4567">
-<label>or email</label><input type="email" id="email" autocomplete="email" maxlength="254" placeholder="you@example.com">
-<label>Your name (optional)</label><input type="text" id="name" autocomplete="name" maxlength="60">
-<p><button>Sign up</button></p><p class="muted" id="serr"></p>
+<label>Phone number</label><input type="tel" class="input w-full" id="phone" autocomplete="tel" placeholder="+1 555 123 4567">
+<label>or email</label><input type="email" class="input w-full" id="email" autocomplete="email" maxlength="254" placeholder="you@example.com">
+<label>Your name (optional)</label><input type="text" class="input w-full" id="name" autocomplete="name" maxlength="60">
+<p class="mt-3"><button class="btn btn-primary w-full">Sign up</button></p><p class="muted" id="serr"></p>
 <p class="muted">The shop sees your name, number and email with your messages. This browser remembers you, so next time you go straight to the chat.</p>
 <p class="muted">Your messages go to {{if .Shop}}{{.Shop}}{{else}}this shop{{end}}. Privacy: {{if .PrivacyNote}}{{.PrivacyNote}} · {{end}}<a href="https://ownshopai.store/privacy/" target="_blank" rel="noopener">OwnShop AI privacy</a></p></form>
 <div class="wc hide" id="chat"><div class="wcmsgs" id="msgs"></div>
-<form class="wcbar" id="f"><input type="text" id="t" placeholder="Type a message" autocomplete="off" maxlength="1000"><button>Send</button></form>
-<div class="wcbar"><button type="button" class="ghost hide" id="install">Add to home screen</button><button type="button" class="ghost hide" id="notify">Turn on notifications</button></div>
+<form class="wcbar" id="f"><input type="text" id="t" placeholder="Type a message" autocomplete="off" maxlength="1000"><button class="btn btn-primary">Send</button></form>
+<div class="wcbar"><button type="button" class="btn btn-outline btn-sm hide" id="install">Add to home screen</button><button type="button" class="btn btn-outline btn-sm hide" id="notify">Turn on notifications</button></div>
 <p class="muted hide" id="ioshint">On iPhone: tap Share, then Add to Home Screen. Notifications work after that (iOS 16.4 or later).</p>
 <p class="muted" id="err"></p></div>
-<p class="muted" style="text-align:center;font-size:12px">Chat by OwnShop AI · <a href="https://ownshopai.store/privacy/" target="_blank" rel="noopener">Privacy</a> · <a href="https://ownshopai.store/terms/#aup" target="_blank" rel="noopener">Report abuse</a> (<a href="mailto:io@deemwar.com">io@deemwar.com</a>)</p>
 <script>
 const $ = id => document.getElementById(id);
+function pubSigned(on) { document.querySelectorAll('.pub-signed').forEach(e => e.classList.toggle('hidden', !on)); document.querySelectorAll('.pub-anon').forEach(e => e.classList.toggle('hidden', on)); }
 let last = 0, timer = null;
 function post(u, b) { return fetch(u, {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify(b), credentials:'same-origin'}); }
 function show(id, on) { $(id).classList.toggle('hide', !on); }
@@ -587,10 +594,10 @@ async function poll() {
 async function start() {
   let me;
   try { const r = await fetch('/api/me'); if (r.status === 503) { shopOff(true); setTimeout(start, 5000); return; } shopOff(false); me = await r.json(); online(true); } catch (e) { online(false); setTimeout(start, 3000); return; }
-  if (!me.signed_in) { show('signin', true); show('chat', false); show('notme', false); show('pubnav', false); $('who').textContent = ''; if (timer) clearInterval(timer); return; }
+  if (!me.signed_in) { show('signin', true); show('chat', false); show('wholine', false); pubSigned(false); $('who').textContent = ''; if (timer) clearInterval(timer); return; }
   const next = new URLSearchParams(location.search).get('next');
   if (next === '/' || next === '/products' || next === '/orders') { location.replace(next); return; }
-  $('who').textContent = ' ' + me.name; show('notme', true); show('pubnav', true); show('signin', false); show('chat', true);
+  $('who').textContent = me.name; show('wholine', true); pubSigned(true); show('signin', false); show('chat', true);
   $('msgs').textContent = ''; last = 0; poll(); if (timer) clearInterval(timer); timer = setInterval(poll, 2000);
   pushButton();
 }
@@ -638,7 +645,7 @@ $('notify').onclick = async () => {
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js');
 start();
 </script>
-</main></body></html>{{end}}
+{{template "pubbottom" .}}{{end}}
 
 {{define "updates"}}{{template "head" .}}
 <h1>Updates</h1>
@@ -684,8 +691,7 @@ show();setInterval(show,1000)})();</script>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>{{.Shop}} · {{.Title}}</title><link rel="stylesheet" href="/style.css"><meta name="theme-color" content="{{.Theme}}"><link rel="icon" href="/icon-192.png">
 <style>.pp{display:flex;gap:12px;align-items:flex-start}.pp img{width:72px;height:72px;object-fit:cover;border-radius:8px;flex:none}.pp .x{flex:1;min-width:0}</style></head>
-<body><header><strong>{{if .Shop}}{{.Shop}}{{else}}Shop{{end}}</strong>{{if .Me.ID}}<span class="muted"> {{.Me.Name}}</span>{{end}}
-<nav style="display:flex;gap:14px;margin-top:6px;align-items:center"><a href="/">Products</a>{{if .Me.ID}}<a href="/orders">My orders</a><a href="/chat">Chat</a>{{else}}<a class="btn btn-primary btn-sm" href="/chat?next=%2F">Sign up</a>{{end}}</nav></header><main>
+{{template "pubtop" .}}
 <h1>{{.Title}}</h1>{{end}}
 
 {{define "pubproducts"}}{{template "pubhead" .}}
@@ -695,12 +701,31 @@ show();setInterval(show,1000)})();</script>
 {{else}}<p class="muted">No products yet.</p>{{end}}</div>
 <p class="mt-4">{{if .Me.ID}}<a class="btn btn-primary" href="/chat">Order in the chat</a>{{else}}<a class="btn btn-primary" href="/chat">Sign up to order</a>{{end}}</p>
 <p class="muted">To order, tell the shop in the chat what you want; it answers right away.</p>
-</main></body></html>{{end}}
+{{template "pubbottom" .}}{{end}}
 
 {{define "puborders"}}{{template "pubhead" .}}
 {{range .Orders}}<div class="card card-border bg-base-100 block p-4 mb-3"><div class="row"><strong>{{if .BookAt}}Booking{{else}}Order{{end}} {{.ID}}</strong><span class="badge badge-ghost h-auto min-h-6">{{.StatusLabel}}</span></div>
 <p class="muted">{{.Created}}{{if .BookAt}} · {{.BookAt}}{{end}}</p>
 {{range .Items}}<div>{{.Qty}} × {{.Name}} <span class="muted">{{$.Cur}} {{printf "%.2f" .Price}}</span></div>{{end}}
 <p><strong>Total {{$.Cur}} {{printf "%.2f" .Total}}</strong></p></div>
-{{else}}<p class="muted">No orders yet. <a href="/chat">Order in the chat</a>.</p>{{end}}
-</main></body></html>{{end}}
+{{else}}<div class="card card-border bg-base-100 block p-4 mb-3 muted">No orders yet. <a class="link" href="/chat">Order in the chat</a>.</div>{{end}}
+{{template "pubbottom" .}}{{end}}
+{{define "pubtop"}}<body class="min-h-dvh bg-base-200"><div class="drawer">
+<input id="pubdrawer" type="checkbox" class="drawer-toggle" aria-label="Open the menu">
+<div class="drawer-content flex min-h-dvh flex-col">
+<header class="topbar navbar min-h-14 gap-2 px-3 md:px-6">
+<div class="navbar-start min-w-0 flex-1 gap-1"><label for="pubdrawer" class="btn btn-ghost btn-square md:hidden" aria-label="Menu"><svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" class="size-6 stroke-current" aria-hidden="true"><path stroke-linecap="round" stroke-width="2" d="M4 7h16M4 12h16M4 17h16"/></svg></label>
+<a class="brand" href="/">{{if .Shop}}{{.Shop}}{{else}}Shop{{end}}</a></div>
+<nav class="topnav hidden md:flex" aria-label="Main"><ul class="menu menu-horizontal flex-wrap justify-end gap-1 p-0">{{template "pubmenu" .}}</ul></nav>
+</header>
+<main class="mx-auto w-full max-w-[860px] flex-1 px-4 pt-5 pb-12 md:pt-7">{{end}}
+
+{{define "pubmenu"}}<li><a href="/"{{if eq .Page "pubproducts"}} class="menu-active"{{end}}>Products</a></li>
+<li class="pub-signed{{if not .Me.ID}} hidden{{end}}"><a href="/orders"{{if eq .Page "puborders"}} class="menu-active"{{end}}>My orders</a></li>
+<li class="pub-signed{{if not .Me.ID}} hidden{{end}}"><a href="/chat"{{if eq .Page "pubchat"}} class="menu-active"{{end}}>Chat</a></li>
+<li class="pub-anon{{if .Me.ID}} hidden{{end}}"><a href="/chat?next=%2F">Sign up</a></li>{{end}}
+
+{{define "pubbottom"}}</main><footer class="ownfoot">{{if .Shop}}{{.Shop}} · {{end}}Chat by OwnShop AI · <a href="https://ownshopai.store/privacy/" target="_blank" rel="noopener">Privacy</a> · <a href="https://ownshopai.store/terms/#aup" target="_blank" rel="noopener">Report abuse</a></footer></div>
+<div class="drawer-side z-40"><label for="pubdrawer" class="drawer-overlay" aria-label="Close the menu"></label>
+<nav class="sidenav min-h-full w-72 bg-base-100 p-4" aria-label="Main"><p class="brand mb-3 px-2">{{if .Shop}}{{.Shop}}{{else}}Shop{{end}}</p><ul class="menu w-full gap-1 p-0">{{template "pubmenu" .}}</ul></nav></div></div>
+</body></html>{{end}}

@@ -533,7 +533,8 @@ func (p *pubSite) Handler() http.Handler {
 
 func (p *pubSite) page(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Content-Security-Policy", "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; frame-ancestors 'none'")
-	p.a.page(w, "pubchat", map[string]any{"Theme": pubTheme, "PrivacyNote": p.a.S.Get("privacy_note")})
+	u, _ := p.user(r)
+	p.a.page(w, "pubchat", map[string]any{"Theme": pubTheme, "PrivacyNote": p.a.S.Get("privacy_note"), "Me": u})
 }
 
 func (p *pubSite) signin(w http.ResponseWriter, r *http.Request) {

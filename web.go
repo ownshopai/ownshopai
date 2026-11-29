@@ -637,6 +637,24 @@ func (a *App) orders(w http.ResponseWriter, r *http.Request) {
 			d["Freed"] = freed
 		}
 		d["Counts"] = map[string]int{"upcoming": len(up), "past": len(groups["past"]), "cancelled": len(groups["cancelled"])}
+	} else { // orders: Open (still to do), Done (delivered), Cancelled
+		show := r.URL.Query().Get("show")
+		if show != "done" && show != "cancelled" {
+			show = "open"
+		}
+		groups := map[string][]*Order{}
+		for _, o := range list {
+			g := "open"
+			switch o.Status {
+			case StDone:
+				g = "done"
+			case StCancel:
+				g = "cancelled"
+			}
+			groups[g] = append(groups[g], o)
+		}
+		d["Orders"], d["Show"] = groups[show], show
+		d["Counts"] = map[string]int{"open": len(groups["open"]), "done": len(groups["done"]), "cancelled": len(groups["cancelled"])}
 	}
 	if a.Link != nil {
 		d["PubURL"] = a.Link.URL()
