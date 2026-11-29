@@ -1,0 +1,284 @@
+/* OwnShop AI styles: Tailwind CSS + daisyUI, built into web/style.css by scripts/build-css.sh (task css).
+   Look: deemwar black on white, Didot headings, system UI text, hairline lines; dark follows the system.
+   web/style.css is shared by the owner pages, the test web chat and the public chat (pages.html). */
+@import "tailwindcss" source(none);
+@source "../web/pages.html";
+@plugin "./daisyui.mjs.local" { themes: false; logs: false; }
+@plugin "./daisyui-theme.mjs.local" {
+  name: "ownshop"; default: true; prefersdark: false; color-scheme: light;
+  --color-base-100: #ffffff; --color-base-200: #f6f6f6; --color-base-300: #e6e6e6; --color-base-content: #000000;
+  --color-primary: #000000; --color-primary-content: #ffffff; --color-secondary: #5a5a5a; --color-secondary-content: #ffffff;
+  --color-accent: #000000; --color-accent-content: #ffffff; --color-neutral: #000000; --color-neutral-content: #ffffff;
+  --color-info: #0a66c2; --color-info-content: #ffffff; --color-success: #1f8a3b; --color-success-content: #ffffff;
+  --color-warning: #8a6100; --color-warning-content: #ffffff; --color-error: #d70015; --color-error-content: #ffffff;
+  --radius-selector: 1rem; --radius-field: 0.5rem; --radius-box: 0.75rem;
+  --size-selector: 0.25rem; --size-field: 0.25rem; --border: 1px; --depth: 0; --noise: 0;
+}
+@plugin "./daisyui-theme.mjs.local" {
+  name: "ownshop-dark"; default: false; prefersdark: true; color-scheme: dark;
+  --color-base-100: #2a2a2c; --color-base-200: #1c1c1e; --color-base-300: #3a3a3c; --color-base-content: #f5f5f7;
+  --color-primary: #ffffff; --color-primary-content: #000000; --color-secondary: #98989d; --color-secondary-content: #000000;
+  --color-accent: #ffffff; --color-accent-content: #000000; --color-neutral: #ffffff; --color-neutral-content: #000000;
+  --color-info: #64a8ff; --color-info-content: #000000; --color-success: #32d74b; --color-success-content: #000000;
+  --color-warning: #ffcc4d; --color-warning-content: #000000; --color-error: #ff453a; --color-error-content: #000000;
+  --radius-selector: 1rem; --radius-field: 0.5rem; --radius-box: 0.75rem;
+  --size-selector: 0.25rem; --size-field: 0.25rem; --border: 1px; --depth: 0; --noise: 0;
+}
+
+@theme {
+  --font-sans: -apple-system, BlinkMacSystemFont, "Segoe UI Variable Text", "Segoe UI", system-ui, Roboto, "Helvetica Neue", Arial, sans-serif;
+  --font-serif: Didot, "Bodoni 72", "Bodoni Moda", Georgia, serif;
+  --font-mono: ui-monospace, SFMono-Regular, "Cascadia Mono", Consolas, Menlo, monospace;
+}
+
+/* The old variable names: the chat pages and a few inline styles use them. */
+:root {
+  --win: var(--color-base-100); --side: var(--color-base-200); --group: var(--color-base-100); --fg: var(--color-base-content);
+  --mute: color-mix(in oklab, var(--color-base-content) 65%, transparent); --faint: color-mix(in oklab, var(--color-base-content) 48%, transparent);
+  --line: color-mix(in oklab, var(--color-base-content) 9%, transparent); --acc: var(--color-primary); --onacc: var(--color-primary-content);
+  --sel: color-mix(in oklab, var(--color-base-content) 8%, transparent); --ok: var(--color-success); --bad: var(--color-error);
+  --field: var(--color-base-100); --fieldline: color-mix(in oklab, var(--color-base-content) 16%, transparent);
+  --warnbg: color-mix(in oklab, var(--color-warning) 35%, var(--color-base-100)); --warnline: var(--color-warning);
+}
+/* daisyUI puts its components inside the utilities layer, so overrides of them live there too (lowest specificity, so a utility class still wins). */
+@layer utilities {
+  :where(.input, .select, .textarea) { width: 100%; }
+  :where(.row > .select) { width: auto; }
+  :where(.row > .input) { flex: 1 1 180px; width: auto; min-width: 0; }
+  :where(.alert) { margin: 12px 0; }
+  :where(.alert.msg) { margin: 0 0 16px; }
+  :where(.card > :first-child) { margin-top: 0; }
+  :where(.card > :last-child) { margin-bottom: 0; }
+  /* hide rules that must beat daisyUI's .btn display */
+  .svcmain .rm { display: none; }
+  .wday:has(input[name=day_on]:not(:checked)) .copy { display: none; }
+  .ov:has(input[name^=ov_off_]:checked) .add { display: none; }
+}
+/* Phones: 44px fields and buttons (daisyUI sizes come from --size-field). */
+@media (max-width: 767px) { :root, [data-theme] { --size-field: 0.275rem; } }
+
+@layer base {
+  html { -webkit-text-size-adjust: 100%; }
+  body { font: 14px/1.5 var(--font-sans); -webkit-font-smoothing: antialiased; color: var(--fg); background: var(--side); }
+  a { color: var(--fg); text-decoration: underline; text-underline-offset: 2px; }
+  h1 { font-family: var(--font-serif); font-size: 32px; font-weight: 400; line-height: 1.15; margin: 0 0 18px; }
+  h2 { font-size: 12px; font-weight: 600; color: var(--mute); text-transform: uppercase; letter-spacing: .6px; margin: 28px 0 8px; }
+  p { margin: 0 0 10px; }
+  ul, ol { margin: 0 0 10px; padding-left: 20px; } ul { list-style: disc; } ol { list-style: decimal; }
+  img, video, canvas, svg { max-width: 100%; height: auto; }
+  img { border-radius: 8px; }
+  code { font-family: var(--font-mono); font-size: 12px; background: var(--sel); padding: 1px 5px; border-radius: 4px; }
+  :where(label:not([class])) { display: block; margin: 12px 0 5px; color: var(--mute); font-size: 12.5px; }
+  /* bare controls (the chat pages); the owner pages use the daisyUI classes */
+  :where(input[type=text], input[type=number], input[type=url], input[type=password], input[type=email], input[type=tel], input[type=search], input[type=date], input[type=datetime-local], textarea, select) {
+    width: 100%; height: 36px; padding: 0 10px; border: 1px solid var(--fieldline); border-radius: 8px; font: inherit; font-size: 14px; background: var(--field); color: var(--fg); }
+  :where(textarea) { height: auto; padding: 8px 10px; }
+  :where(input, textarea, select):focus { outline: 2px solid var(--acc); outline-offset: -1px; }
+  :where(input[type=file]) { font: inherit; font-size: 13px; color: var(--mute); max-width: 100%; }
+  :where(input[type=checkbox], input[type=radio]) { accent-color: var(--acc); width: 18px; height: 18px; vertical-align: -3px; }
+  :where(button) { font: inherit; font-size: 14px; height: 36px; padding: 0 16px; border-radius: 8px; border: 1px solid var(--acc); background: var(--acc); color: var(--onacc); cursor: pointer; white-space: nowrap; }
+  :where(button.ghost) { background: var(--field); color: var(--fg); border-color: var(--fieldline); }
+  :where(button:disabled) { border-color: var(--line); background: transparent; color: var(--faint); cursor: default; }
+  :where(header) { background: var(--win); border-bottom: 1px solid var(--line); padding: 12px 20px; padding-top: max(12px, env(safe-area-inset-top)); display: flex; flex-wrap: wrap; gap: 4px 10px; align-items: center; }
+  :where(header > strong) { font-family: var(--font-serif); font-weight: 400; font-size: 24px; line-height: 1; margin-right: 12px; }
+  :where(main) { max-width: 860px; margin: 0 auto; padding: 24px 16px 48px; overflow-wrap: anywhere; }
+  :where(.card) { background: var(--group); border: 1px solid var(--line); border-radius: 12px; padding: 16px; margin-bottom: 14px; }
+  @media (max-width: 767px) {
+    :where(input, select, textarea) { font-size: 16px !important; }
+    :where(input[type=text], input[type=number], input[type=password], input[type=email], input[type=tel], input[type=search], input[type=date], select, button) { height: 44px; }
+    h1 { font-size: 26px; margin-bottom: 14px; }
+  }
+}
+
+@layer components {
+  .muted { color: var(--mute); font-size: 13px; }
+  .row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+  .row > form { margin: 0; }
+  label.inopt { display: flex; align-items: center; gap: 8px; margin: 6px 0; color: var(--fg); font-size: 13.5px; }
+  label.inopt select { width: auto; min-width: 120px; }
+  .row > input[type=text], .row > input[type=password], .row > input[type=search], .row > .input { flex: 1 1 180px; width: auto; min-width: 0; }
+  .card > :first-child { margin-top: 0; }
+  .card > :last-child { margin-bottom: 0; }
+  .alert { margin: 12px 0; }
+  .alert.msg { margin: 0 0 16px; }
+  /* phone: inputs at 16px so the browser does not zoom */
+  @media (max-width: 767px) { .input, .select, .textarea, .file-input { font-size: 16px; } }
+
+  /* Owner page shell: sticky top bar, burger drawer under md */
+  .topbar { position: sticky; top: 0; z-index: 30; background: var(--win); border-bottom: 1px solid var(--line); padding-top: env(safe-area-inset-top); padding-left: env(safe-area-inset-left); padding-right: env(safe-area-inset-right); }
+  .brand { font-family: var(--font-serif); font-weight: 400; font-size: 22px; line-height: 1.1; text-decoration: none; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; display: inline-flex; align-items: center; min-height: 44px; }
+  .topnav a, .tabs a.tab { text-decoration: none; }
+  details > summary.btn { list-style: none; }
+  details > summary.btn::-webkit-details-marker { display: none; }
+  .sidenav a { text-decoration: none; font-size: 16px; min-height: 44px; }
+  .ownfoot { text-align: center; color: var(--faint); font-size: 12.5px; padding: 28px 16px; padding-bottom: max(28px, env(safe-area-inset-bottom)); line-height: 1.7; }
+  .ownfoot a { font-family: var(--font-serif); font-size: 14px; color: var(--fg); text-decoration: none; }
+
+  /* Wizard steps (daisyUI steps): scroll sideways on a phone instead of squeezing */
+  .stepsbar { overflow-x: auto; scrollbar-width: none; margin: 0 -16px 18px; padding: 0 16px; }
+  .stepsbar .steps { min-width: 520px; width: 100%; font-size: 12.5px; }
+  .stepsbar .step a { text-decoration: none; }
+  .stepsbar .step[aria-current] { font-weight: 600; }
+
+  /* Tables become cards on a phone: each cell shows its column name */
+  @media (max-width: 767px) {
+    table.tcards, .tcards tbody, .tcards tr, .tcards td { display: block; width: 100%; }
+    .tcards tr:has(> th) { display: none; }
+    .tcards tr { border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; margin-bottom: 10px; background: var(--win); }
+    .tcards td { display: flex; gap: 12px; justify-content: space-between; align-items: baseline; border: 0 !important; padding: 4px 0 !important; text-align: right; }
+    .tcards td > * { text-align: right; }
+    .tcards td[data-label]::before { content: attr(data-label); color: var(--mute); font-size: 12.5px; text-align: left; flex: none; }
+    .tcards td:not([data-label]), .tcards td.full { display: block; text-align: left; }
+    .tcards td.full > * { text-align: left; }
+    .tcards td:empty { display: none; }
+    .cardcell { justify-content: flex-start !important; flex-wrap: wrap; text-align: left !important; }
+  }
+  @media (max-width: 767px) {
+    .tcards tr.prow { display: grid; grid-template-columns: 72px 1fr; gap: 4px 12px; align-items: start; }
+    .tcards tr.prow td, .tcards tr.prow td > * { display: block; text-align: left; }
+    .tcards tr.prow td.photo { grid-row: span 2; width: auto; }
+    .tcards tr.prow td.photo img { width: 64px; height: 64px; margin: 0; }
+    .tcards tr.prow td.psvc { grid-column: 2; }
+    .nophoto { display: flex; align-items: center; justify-content: center; width: 64px; height: 64px; border: 1px dashed var(--fieldline); border-radius: 8px; font-size: 11px; text-align: center !important; }
+  }
+  td.photo { width: 120px; }
+  td.photo img { object-fit: cover; border: 1px solid var(--line); display: block; margin-bottom: 6px; }
+  td.photo input[type=file] { font-size: 12px; max-width: 160px; }
+
+  label.choice { display: inline-flex; gap: 8px; align-items: center; margin: 4px 12px 4px 0; min-height: 44px; color: var(--fg); font-size: 14px; }
+  .presets { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 10px; }
+  .presets form { margin: 0; }
+  fieldset.field { border: 0; padding: 0; margin: 16px 0 0; min-width: 0; }
+  fieldset.field legend { color: var(--mute); font-size: 12.5px; padding: 0; margin-bottom: 6px; }
+
+  /* chips and segmented choices (radio and checkbox inputs) */
+  .chips, .seg { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+  .chip, .seg label { position: relative; margin: 0; display: inline-block; color: var(--fg); font-size: 13.5px; }
+  .chip input, .seg input { position: absolute; opacity: 0; width: 1px; height: 1px; }
+  .chip span, .seg label span { display: inline-flex; align-items: center; height: 36px; padding: 0 14px; border: 1px solid var(--fieldline); border-radius: 18px; background: var(--field); cursor: pointer; user-select: none; }
+  .seg { gap: 0; }
+  .seg label span { border-radius: 0; margin-left: -1px; }
+  .seg label:first-child span { border-radius: 8px 0 0 8px; margin-left: 0; }
+  .seg label:last-of-type span { border-radius: 0 8px 8px 0; }
+  .seg.small label span { height: 32px; padding: 0 10px; font-size: 12.5px; }
+  .seg > .muted { margin-left: 6px; font-size: 12.5px; }
+  .chip input:checked + span, .seg input:checked + span { background: var(--acc); color: var(--onacc); border-color: var(--acc); }
+  .chip input:focus-visible + span, .seg input:focus-visible + span { outline: 2px solid var(--acc); outline-offset: 2px; }
+  @media (max-width: 767px) { .chip span, .seg label span, .seg.small label span { height: 44px; } .seg { row-gap: 6px; } }
+
+  .svc { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; padding: 10px 0; border-bottom: 1px solid var(--line); }
+  .svc .svcname { flex: 1 1 180px; width: auto; }
+  .svc .price { display: inline-flex; align-items: center; gap: 6px; }
+  .svc .price input { width: 110px; }
+  .svcmain .rm { display: none; }
+  .preview { margin: 18px 0 0; padding: 10px 14px; border-left: 3px solid var(--acc); background: var(--side); border-radius: 8px; font-size: 13.5px; }
+
+  /* Availability: weekly rows, date overrides */
+  .week { border: 1px solid var(--line); border-radius: 10px; }
+  .wday { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 8px 12px; padding: 10px 12px; border-bottom: 1px solid var(--line); }
+  .wday:last-child { border-bottom: 0; }
+  .daytog { display: inline-flex; align-items: center; gap: 10px; margin: 0; width: 96px; min-height: 40px; color: var(--fg); font-size: 14px; font-weight: 500; cursor: pointer; }
+  .daytog input { position: absolute; opacity: 0; width: 1px; height: 1px; }
+  .sw { position: relative; width: 32px; height: 20px; border-radius: 10px; background: var(--fieldline); transition: background .15s; flex: none; }
+  .sw::after { content: ""; position: absolute; top: 2px; left: 2px; width: 16px; height: 16px; border-radius: 50%; background: #fff; box-shadow: 0 1px 2px rgba(0,0,0,.25); transition: left .15s; }
+  .daytog input:checked + .sw { background: var(--acc); }
+  .daytog input:checked + .sw::after { left: 14px; background: var(--onacc); }
+  .daytog input:focus-visible + .sw { outline: 2px solid var(--acc); outline-offset: 2px; }
+  .ranges { display: flex; flex-direction: column; gap: 6px; }
+  .rng { display: inline-flex; align-items: center; gap: 6px; }
+  .rng select { width: auto; min-width: 112px; }
+  .rng .dash { color: var(--mute); }
+  .dacts { display: inline-flex; gap: 10px; align-items: center; margin-left: auto; }
+  .unavail { display: none; color: var(--mute); line-height: 40px; font-size: 13.5px; }
+  .wday:has(input[name=day_on]:not(:checked)) .ranges, .wday:has(input[name=day_on]:not(:checked)) .copy { display: none; }
+  .wday:has(input[name=day_on]:not(:checked)) .unavail { display: inline; }
+  .ov { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 8px 12px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 10px; margin-bottom: 8px; }
+  .ov label.choice { margin: 0; }
+  .ov input[type=date] { width: auto; }
+  .ov .rmov { margin-left: auto; }
+  .ov:has(input[name^=ov_off_]:checked) .ranges, .ov:has(input[name^=ov_off_]:checked) .add { display: none; }
+  @media (max-width: 767px) { .daytog { width: auto; flex: 1 0 100%; } .dacts { margin-left: 0; } .rng select { min-width: 100px; } .rng { flex-wrap: nowrap; } }
+  details.adv { margin: 18px 0 0; border-top: 1px solid var(--line); padding-top: 6px; }
+  details.adv > summary { cursor: pointer; font-weight: 600; font-size: 13.5px; padding: 10px 0; min-height: 44px; }
+  details.mini > summary { cursor: pointer; color: var(--mute); font-size: 12.5px; margin-top: 6px; text-decoration: underline; list-style: none; padding: 6px 0; }
+  details.mini > summary::-webkit-details-marker { display: none; }
+
+  /* Payment and "what do you sell": pick one card */
+  .paycards { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 8px; margin: 6px 0 4px; }
+  .paycard { position: relative; margin: 0; }
+  .paycard input { position: absolute; opacity: 0; width: 1px; height: 1px; }
+  .paycard > span { display: flex; flex-direction: column; gap: 2px; height: 100%; min-height: 56px; padding: 12px 14px; border: 1px solid var(--fieldline); border-radius: 10px; background: var(--field); cursor: pointer; color: var(--fg); }
+  .paycard strong { font-size: 14px; }
+  .paycard small { color: var(--mute); font-size: 12px; }
+  .paycard input:checked + span { border-color: var(--acc); box-shadow: inset 0 0 0 1px var(--acc); }
+  .paycard input:checked + span small { color: var(--fg); }
+  .paycard input:focus-visible + span { outline: 2px solid var(--acc); outline-offset: 2px; }
+  @media (max-width: 767px) { .paycards { grid-template-columns: 1fr 1fr; } .paycards.reach { grid-template-columns: 1fr; } }
+  .pp { display: none; }
+  form:has(input[name=pay_method][value=upi]:checked) .pp-upi, form:has(input[name=pay_method][value=qr]:checked) .pp-qr,
+  form:has(input[name=pay_method][value=link]:checked) .pp-link, form:has(input[name=pay_method][value=bank]:checked) .pp-bank { display: block; }
+  .pp .muted { margin: 4px 0 0; font-size: 12.5px; }
+  .payset { margin: 0 0 12px; }
+  .payset .row { padding: 6px 0; border-bottom: 1px solid var(--line); }
+  button.lnk { background: none; border: 0; height: auto; padding: 0; color: var(--fg); text-decoration: underline; text-underline-offset: 2px; font-size: 12.5px; cursor: pointer; }
+  button.lnk:hover { opacity: .7; }
+  .lnk.strong { font-weight: 600; }
+
+  /* Calendar: a week grid in 15-minute rows */
+  main:has(.calwrap) { max-width: 1240px; }
+  .calbar { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 16px; margin-bottom: 14px; }
+  .calbar h1 { margin: 0; }
+  .calbar .calrange { color: var(--mute); font-size: 15px; }
+  .calbar .nav { display: inline-flex; gap: 6px; margin-left: auto; }
+  .calwrap { padding: 0 !important; overflow: hidden; --u: 20px; }
+  .calhead, .calgrid { display: grid; grid-template-columns: 72px repeat(7, minmax(0, 1fr)); }
+  .calhead { border-bottom: 1px solid var(--line); }
+  .dhead { padding: 10px 8px; border-left: 1px solid var(--line); font-size: 12px; min-height: 58px; }
+  .dhead .dl { font-weight: 600; font-size: 13px; margin-bottom: 3px; }
+  .dhead.today .dl { display: inline-block; background: var(--acc); color: var(--onacc); border-radius: 6px; padding: 0 7px; }
+  .dhead form { margin: 0; display: inline; }
+  .tag { color: var(--mute); font-size: 11.5px; }
+  .calgrid { background-image: repeating-linear-gradient(to bottom, var(--line) 0 1px, transparent 1px calc(var(--u) * 4)); }
+  .hl { grid-column: 1; white-space: nowrap; font-size: 11px; color: var(--faint); text-align: right; padding: 0 8px; transform: translateY(-7px); }
+  .hl:first-child { transform: none; }
+  .dcol { border-left: 1px solid var(--line); background: var(--sel); }
+  .dcol.today { box-shadow: inset 0 0 0 9999px rgba(0,0,0,.015); }
+  .c2 { grid-column: 2; } .c3 { grid-column: 3; } .c4 { grid-column: 4; } .c5 { grid-column: 5; } .c6 { grid-column: 6; } .c7 { grid-column: 7; } .c8 { grid-column: 8; }
+  .it { position: relative; margin: 0 0 0 1px; font-size: 11.5px; line-height: 1.3; overflow: hidden; min-width: 0; }
+  .it.open { background: var(--win); z-index: 0; }
+  .it.free, .it.blocked, .it.past { z-index: 1; display: flex; flex-wrap: wrap; align-items: center; gap: 0 8px; padding: 0 6px; border-top: 1px solid var(--line); }
+  .it .t { color: var(--fg); font-variant-numeric: tabular-nums; }
+  .it.past .t { color: var(--faint); }
+  .it.past { background: var(--side); }
+  .it .acts { display: inline-flex; gap: 8px; align-items: center; margin-left: auto; }
+  .it.free .acts { opacity: .55; }
+  .it.free:hover { background: var(--sel); }
+  .it.free:hover .acts { opacity: 1; }
+  .it form { display: inline; margin: 0; }
+  .it a { color: inherit; }
+  .it.blocked { background: repeating-linear-gradient(135deg, var(--sel) 0 6px, transparent 6px 12px); color: var(--mute); }
+  .it.blocked .t { color: var(--mute); text-decoration: line-through; }
+  .it.booked { z-index: 2; margin: 1px 3px 1px 4px; padding: 4px 7px; border-radius: 6px; background: var(--acc); color: var(--onacc); display: flex; flex-direction: column; gap: 1px; }
+  .it.booked > * { flex-shrink: 0; }
+  .it.booked .line { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .it.booked .who { font-weight: 600; text-decoration: none; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .it.booked .what { opacity: .8; }
+  .it.booked .acts { margin-left: 0; gap: 10px; }
+  .it.booked button.lnk { color: var(--onacc); font-size: 11.5px; }
+  .it.now { z-index: 3; border-top: 2px solid var(--bad); height: 0; align-self: start; pointer-events: none; }
+  .daytabs { display: none; }
+  @media (max-width: 767px) {
+    .calbar .nav { margin-left: 0; }
+    .daytabs { display: flex; gap: 4px; overflow-x: auto; margin-bottom: 10px; scrollbar-width: none; }
+    .daytabs a { flex: none; display: inline-flex; align-items: center; min-height: 40px; padding: 0 12px; border-radius: 8px; border: 1px solid var(--line); background: var(--win); text-decoration: none; font-size: 13px; }
+    .daytabs a.on { background: var(--acc); color: var(--onacc); border-color: var(--acc); }
+    .daytabs a.today:not(.on) { font-weight: 600; }
+    .calhead, .calgrid { grid-template-columns: 56px minmax(0, 1fr); }
+    .calhead > .dhead:not(.sel), .calgrid > .c2:not(.sel), .calgrid > .c3:not(.sel), .calgrid > .c4:not(.sel), .calgrid > .c5:not(.sel), .calgrid > .c6:not(.sel), .calgrid > .c7:not(.sel), .calgrid > .c8:not(.sel) { display: none; }
+    .calhead > .sel, .calgrid > .sel { grid-column: 2; }
+    .calwrap { --u: 24px; }
+    .it { font-size: 13px; }
+    .it.free .acts { opacity: 1; gap: 14px; }
+  }
+  .hide { display: none !important; }
+}

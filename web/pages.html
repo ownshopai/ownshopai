@@ -1,83 +1,103 @@
 {{define "head"}}<!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>OwnShop AI - {{.Shop}}</title><link rel="stylesheet" href="/style.css">{{if .Refresh}}<meta http-equiv="refresh" content="5">{{end}}
 <script>function ownFolder(act,which,b){const t=b.textContent;fetch('/folder/'+act,{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded','X-Requested-With':'fetch'},body:'which='+encodeURIComponent(which)}).then(r=>{if(!r.ok)throw 0;return act=='path'?r.json():null}).then(j=>j?navigator.clipboard.writeText(j.path):null).then(()=>{b.textContent=act=='path'?'Copied':'Opened';setTimeout(()=>b.textContent=t,2000)}).catch(()=>{b.textContent='Could not '+(act=='path'?'copy':'open');setTimeout(()=>b.textContent=t,3000)})}</script></head>
-<body><header><strong>{{.Shop}}</strong>
-{{if not .Setup}}{{range $p := .Nav}}<a href="/{{index $p 0}}" {{if eq (index $p 0) $.Page}}class="on"{{end}}>{{index $p 1}}</a>{{end}}{{end}}
-</header><main>{{if .Msg}}<div class="msg">{{.Msg}}</div>{{end}}{{end}}
+<body class="min-h-dvh bg-base-200"><div class="drawer">
+<input id="navdrawer" type="checkbox" class="drawer-toggle" aria-label="Open the menu">
+<div class="drawer-content flex min-h-dvh flex-col">
+<header class="topbar navbar min-h-14 gap-2 px-3 md:px-6">
+<div class="navbar-start min-w-0 flex-1 gap-1">{{if not .Setup}}<label for="navdrawer" class="btn btn-ghost btn-square md:hidden" aria-label="Menu"><svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" class="size-6 stroke-current" aria-hidden="true"><path stroke-linecap="round" stroke-width="2" d="M4 7h16M4 12h16M4 17h16"/></svg></label>{{end}}
+<a class="brand" href="/">{{.Shop}}</a></div>
+{{if not .Setup}}<nav class="topnav hidden md:flex" aria-label="Main"><ul class="menu menu-horizontal flex-wrap justify-end gap-1 p-0">{{range $p := .Nav}}<li><a href="/{{index $p 0}}"{{if eq (index $p 0) $.Page}} class="menu-active" aria-current="page"{{end}}>{{index $p 1}}</a></li>{{end}}</ul></nav>{{end}}
+</header>
+<main class="mx-auto w-full max-w-[860px] flex-1 px-4 pt-5 pb-12 md:pt-7">{{if .Msg}}<div class="msg alert alert-success alert-soft" role="status">{{.Msg}}</div>{{end}}{{end}}
 
-{{define "foot"}}</main><footer>{{if not .Setup}}<a href="/settings#start-over">Start over</a><br>{{end}}built with love by <a href="https://deemwar.com">deemwar.com</a> · <a href="https://ownshopai.store/privacy/" target="_blank" rel="noopener">Privacy</a> · <a href="https://ownshopai.store/terms/" target="_blank" rel="noopener">Terms</a><br>Not affiliated with, endorsed by, or sponsored by WhatsApp, Meta or Telegram.</footer></body></html>{{end}}
+{{define "foot"}}</main><footer class="ownfoot">{{if not .Setup}}<a href="/settings#start-over">Start over</a><br>{{end}}built with love by <a href="https://deemwar.com">deemwar.com</a> · <a href="https://ownshopai.store/privacy/" target="_blank" rel="noopener">Privacy</a> · <a href="https://ownshopai.store/terms/" target="_blank" rel="noopener">Terms</a><br>Not affiliated with, endorsed by, or sponsored by WhatsApp, Meta or Telegram.</footer></div>
+{{if not .Setup}}<div class="drawer-side z-40"><label for="navdrawer" class="drawer-overlay" aria-label="Close the menu"></label>
+<nav class="sidenav min-h-full w-72 max-w-[85vw] bg-base-100 p-4 pt-[max(1rem,env(safe-area-inset-top))]" aria-label="Main"><p class="brand mb-3 block px-3">{{.Shop}}</p>
+<ul class="menu w-full gap-1 p-0">{{range $p := .Nav}}<li><a href="/{{index $p 0}}"{{if eq (index $p 0) $.Page}} class="menu-active" aria-current="page"{{end}}>{{index $p 1}}</a></li>{{end}}</ul></nav></div>{{end}}
+</div></body></html>{{end}}
 
-{{define "folder"}}<span class="row folder"><button type="button" class="ghost" onclick="ownFolder('open','{{.}}',this)">Open folder</button><button type="button" class="ghost" onclick="ownFolder('path','{{.}}',this)">Copy folder path</button></span>{{end}}
+{{define "folder"}}<span class="row folder mt-2"><button type="button" class="btn btn-outline btn-sm max-md:btn-md" onclick="ownFolder('open','{{.}}',this)">Open folder</button><button type="button" class="btn btn-outline btn-sm max-md:btn-md" onclick="ownFolder('path','{{.}}',this)">Copy folder path</button></span>{{end}}
 
-{{define "steps"}}<p class="steps">{{range $i, $s := .Steps}}{{if and $s.Href (ne (inc $i) $.Step)}}<a href="{{$s.Href}}">{{inc $i}}. {{$s.Label}}</a>{{else}}<span {{if eq (inc $i) $.Step}}class="on"{{end}}>{{inc $i}}. {{$s.Label}}</span>{{end}}{{end}}</p>{{end}}
+{{define "steps"}}<div class="mb-5 md:hidden">{{range $i, $s := .Steps}}{{if eq (inc $i) $.Step}}<p class="mb-1.5 text-sm"><span class="muted">Step {{inc $i}} of {{len $.Steps}}</span> · <strong>{{$s.Label}}</strong></p>{{end}}{{end}}<progress class="progress h-1 w-full" value="{{.Step}}" max="{{len .Steps}}" aria-label="Setup progress"></progress></div>
+<nav class="stepsbar max-md:hidden" aria-label="Setup steps"><ul class="steps">{{range $i, $s := .Steps}}<li class="step{{if le (inc $i) $.Step}} step-neutral{{end}}"{{if eq (inc $i) $.Step}} aria-current="step"{{end}}>{{if and $s.Href (ne (inc $i) $.Step)}}<a href="{{$s.Href}}">{{$s.Label}}</a>{{else}}{{$s.Label}}{{end}}</li>{{end}}</ul></nav>{{end}}
 
 {{define "setup"}}{{template "head" .}}
 {{template "steps" .}}
 {{if eq .Step 1}}<h1>Your shop</h1>
-<form class="card" method="post" action="/setup/1">
-<label>Shop name</label><input type="text" name="shop_name" value="{{.V.shop_name}}" required autofocus>
-<label>Currency (default INR; for example INR, USD, EUR)</label><input type="text" name="currency" value="{{.V.currency}}">
+<form class="card card-border bg-base-100 block p-4 md:p-5 mb-3.5" method="post" action="/setup/1">
+<label>Shop name</label><input type="text" class="input" name="shop_name" value="{{.V.shop_name}}" required autofocus>
+<label>Currency (default INR; for example INR, USD, EUR)</label><input type="text" class="input" name="currency" value="{{.V.currency}}">
 {{template "sells" .}}
-<p><button>Next</button></p></form>
+<p><button class="btn btn-primary">Next</button></p></form>
 {{else if eq .Step 2}}<h1>Your products</h1>
-<form class="card" method="post" action="/setup/2" enctype="multipart/form-data">
+<form class="card card-border bg-base-100 block p-4 md:p-5 mb-3.5" method="post" action="/setup/2" enctype="multipart/form-data">
 <p>Upload one Excel file with two sheets:</p>
 <ul class="muted"><li><strong>Products</strong>: sku, name, description, price, stock, keywords</li>
 <li><strong>FAQ</strong>: question, answer, keywords</li>
 <li>optional <strong>Delivery slots</strong>: label, capacity</li></ul>
 <p class="muted">Not sure? <a href="/sample.xlsx">Download the example file</a>, change it, and upload it here.</p>
-<label>Excel file (.xlsx)</label><input type="file" name="file" accept=".xlsx" required>
-<p class="row"><button>Upload and next</button>{{if .Have}}<a href="/setup/3">Keep the {{.Have}} I have</a>{{end}}</p></form>
+<label>Excel file (.xlsx)</label><input type="file" class="file-input w-full max-w-sm" name="file" accept=".xlsx" required>
+<p class="row"><button class="btn btn-primary">Upload and next</button>{{if .Have}}<a href="/setup/3">Keep the {{.Have}} I have</a>{{end}}</p></form>
 <p class="muted">Keep editing this file on your computer any time. The shop reads it again when you save it, and writes the stock back into it.</p>
 {{else if eq .Step 3}}<h1>How customers pay you</h1>
-<form class="card" method="post" action="/setup/3" enctype="multipart/form-data">
+<form class="card card-border bg-base-100 block p-4 md:p-5 mb-3.5" method="post" action="/setup/3" enctype="multipart/form-data">
 {{template "payment" .}}
-<p class="row"><button>Next</button><a href="/setup/4">Skip for now</a></p></form>
-{{else}}<h1>Connect a chat channel</h1>
-<p class="muted">Customers write to you there and the shop answers them. You can connect more later in Settings.</p>
+<p class="row"><button class="btn btn-primary">Next</button><a href="/setup/reach">Skip for now</a></p></form>
+{{else if eq .Step 4}}<h1>Where do customers find you?</h1>
+<form class="card card-border bg-base-100 block p-4 md:p-5 mb-3.5" method="post" action="/setup/reach">
+<p class="muted">Pick every place customers can reach your shop. Only these are set up next; add others later in Settings.</p>
+<div class="paycards reach" role="group" aria-label="Where customers find you">
+<label class="paycard"><input type="checkbox" name="reach" value="web" {{if .Reach.web}}checked{{end}}><span><strong>Web page</strong><small>yourname.{{.LinkDomain}}: a free chat link of your own, for any phone or computer</small></span></label>
+<label class="paycard"><input type="checkbox" name="reach" value="telegram" {{if .Reach.telegram}}checked{{end}}><span><strong>Telegram</strong><small>A Telegram bot for your shop (official, free)</small></span></label>
+<label class="paycard"><input type="checkbox" name="reach" value="whatsapp" {{if .Reach.whatsapp}}checked{{end}}><span><strong>WhatsApp</strong><small>Your spare WhatsApp number, linked like WhatsApp Web</small></span></label>
+</div>
+<p class="row mt-4"><button class="btn btn-primary">Next</button></p></form>
+{{else}}<h1>{{if .Reach}}Set up where customers find you{{else}}Connect a chat channel{{end}}</h1>
+<p class="muted">Customers write to you there and the shop answers them. You can connect more later in Settings.{{if .Reach}} <a href="/setup/reach">Change</a>{{end}}</p>
 {{template "channels" .}}
-<form method="post" action="/setup/done"><p><button>Finish</button></p></form>
+<form method="post" action="/setup/done"><p><button class="btn btn-primary">Finish</button></p></form>
 {{end}}
 {{template "foot" .}}{{end}}
 
 {{define "sells"}}<label>What do you sell?</label>
 <div class="paycards sells">{{range $v := (split "products services")}}<label class="paycard"><input type="radio" name="sells" value="{{$v}}" {{if or (eq $v $.V.sells) (and (eq $v "products") (not $.V.sells))}}checked{{end}}><span><strong>{{title $v}}</strong><small>{{if eq $v "products"}}Things you sell and deliver{{else}}Appointments people book{{end}}</small></span></label>{{end}}</div>{{end}}
 
-{{define "range"}}<span class="rng"><select name="{{.F}}" aria-label="From">{{range .Times}}<option value="{{.Val}}" {{if eq .Val $.From}}selected{{end}}>{{.Label}}</option>{{end}}</select><span class="dash">&ndash;</span><select name="{{.T}}" aria-label="To">{{range .Times}}<option value="{{.Val}}" {{if eq .Val $.To}}selected{{end}}>{{.Label}}</option>{{end}}</select><button type="button" class="ghost icon rmr" aria-label="Remove this time range">&times;</button></span>{{end}}
+{{define "range"}}<span class="rng"><select name="{{.F}}" aria-label="From">{{range .Times}}<option value="{{.Val}}" {{if eq .Val $.From}}selected{{end}}>{{.Label}}</option>{{end}}</select><span class="dash">&ndash;</span><select name="{{.T}}" aria-label="To">{{range .Times}}<option value="{{.Val}}" {{if eq .Val $.To}}selected{{end}}>{{.Label}}</option>{{end}}</select><button type="button" class="btn btn-outline btn-square rmr" aria-label="Remove this time range">&times;</button></span>{{end}}
 
 {{define "ovrow"}}<div class="ov"><input type="hidden" name="ov_idx" value="{{.R.Idx}}">
 <input type="date" name="ov_date_{{.R.Idx}}" value="{{.R.Date}}" aria-label="Date">
 <label class="choice"><input type="checkbox" name="ov_off_{{.R.Idx}}" value="1" {{if .R.Off}}checked{{end}}> Unavailable all day</label>
 <div class="ranges">{{range .R.Ranges}}{{template "range" (rng (print "ov_from_" $.R.Idx) (print "ov_to_" $.R.Idx) .From .To $.Times)}}{{end}}</div>
-<button type="button" class="ghost icon add" aria-label="Add a time range">+</button>
-<button type="button" class="ghost icon rmov" aria-label="Delete this date override">&times;</button></div>{{end}}
+<button type="button" class="btn btn-outline btn-square add" aria-label="Add a time range">+</button>
+<button type="button" class="btn btn-outline btn-square rmov" aria-label="Delete this date override">&times;</button></div>{{end}}
 
 {{define "hours"}}<input type="hidden" name="hours_form" value="1">
 <div class="simple"{{if .H.Advanced}} hidden{{end}}>
 <fieldset class="field"><legend>Hours</legend>
-<div class="row"><label class="inline">Opens <select name="opens"{{if .H.Advanced}} disabled{{end}}>{{range .H.Times}}<option value="{{.Val}}" {{if eq .Val $.H.Opens}}selected{{end}}>{{.Label}}</option>{{end}}</select></label>
-<label class="inline">Closes <select name="closes"{{if .H.Advanced}} disabled{{end}}>{{range .H.Times}}<option value="{{.Val}}" {{if eq .Val $.H.Closes}}selected{{end}}>{{.Label}}</option>{{end}}</select></label></div></fieldset>
+<div class="row"><label class="inopt">Opens <select name="opens"{{if .H.Advanced}} disabled{{end}}>{{range .H.Times}}<option value="{{.Val}}" {{if eq .Val $.H.Opens}}selected{{end}}>{{.Label}}</option>{{end}}</select></label>
+<label class="inopt">Closes <select name="closes"{{if .H.Advanced}} disabled{{end}}>{{range .H.Times}}<option value="{{.Val}}" {{if eq .Val $.H.Closes}}selected{{end}}>{{.Label}}</option>{{end}}</select></label></div></fieldset>
 <fieldset class="field"><legend>Days</legend>
 <div class="chips">{{range .H.Days}}<label class="chip"><input type="checkbox" name="day" value="{{.Name}}" {{if .On}}checked{{end}}{{if $.H.Advanced}} disabled{{end}}><span>{{.Name}}</span></label>{{end}}</div></fieldset></div>
 <details class="adv" id="adv"{{if .H.Advanced}} open{{end}}><summary>Advanced</summary>
 {{if .Picked}}<fieldset class="field"><legend>More services</legend>
 <div id="svcs">{{range $i, $s := .Services}}{{if $i}}{{template "svcrow" (svcrow $i $s.Name $s.Minutes $s.Price $.Cur $.H.Durations)}}{{end}}{{end}}</div>
 <template id="svctpl">{{template "svcrow" (svcrow -1 "" 30 0.0 .Cur .H.Durations)}}</template>
-<p><button type="button" class="ghost" id="addsvc">+ Add service</button></p></fieldset>{{end}}
+<p><button type="button" class="btn btn-outline" id="addsvc">+ Add service</button></p></fieldset>{{end}}
 <fieldset class="field"><legend>Weekly hours</legend>
 <div class="week">{{range $d := .H.Week}}<div class="wday" data-day="{{.Name}}">
-<label class="toggle"><input type="checkbox" name="day_on" value="{{.Name}}" {{if .On}}checked{{end}}><span class="sw" aria-hidden="true"></span><span class="dname">{{.Name}}</span></label>
+<label class="daytog"><input type="checkbox" name="day_on" value="{{.Name}}" {{if .On}}checked{{end}}><span class="sw" aria-hidden="true"></span><span class="dname">{{.Name}}</span></label>
 <div class="ranges">{{range .Ranges}}{{template "range" (rng (print "from_" $d.Name) (print "to_" $d.Name) .From .To $.H.Times)}}{{end}}</div>
 <span class="unavail">Unavailable</span>
-<span class="dacts"><button type="button" class="ghost icon add" aria-label="Add a time range to {{.Name}}">+</button><button class="ghost link copy" name="copy_from" value="{{.Name}}">Copy to all days</button></span></div>
+<span class="dacts"><button type="button" class="btn btn-outline btn-square add" aria-label="Add a time range to {{.Name}}">+</button><button class="btn btn-link btn-sm max-md:btn-md px-1 copy" name="copy_from" value="{{.Name}}">Copy to all days</button></span></div>
 {{end}}</div></fieldset>
 <fieldset class="field"><legend>Date overrides</legend>
 <p class="muted">Holidays or special hours on one date.</p>
 <div id="ovs">{{range .H.Overrides}}{{template "ovrow" (ovrow . $.H.Times)}}{{end}}</div>
 <template id="ovtpl">{{template "ovrow" (ovrow .H.Blank .H.Times)}}</template>
 <noscript>{{template "ovrow" (ovrow .H.Blank .H.Times)}}</noscript>
-<p><button type="button" class="ghost" id="addov">+ Add a date override</button></p></fieldset>
+<p><button type="button" class="btn btn-outline" id="addov">+ Add a date override</button></p></fieldset>
 <fieldset class="field"><legend>Slot length</legend>
 <div class="seg">{{range .H.Slots}}<label><input type="radio" name="slot_minutes" value="{{.}}" {{if eq . $.H.Slot}}checked{{end}}><span>{{.}} min</span></label>{{end}}</div></fieldset>
 <fieldset class="field"><legend>Customers can book up to</legend>
@@ -129,17 +149,17 @@ f.addEventListener('change',up);f.addEventListener('input',up);up()})()</script>
 {{define "biztype"}}{{template "head" .}}
 {{template "steps" .}}
 {{if .Picked}}<h1>Your bookings</h1>
-<form class="card" method="post" action="/setup/hours" id="svcform">
+<form class="card card-border bg-base-100 block p-4 md:p-5 mb-3.5" method="post" action="/setup/hours" id="svcform">
 <p class="muted">Defaults for your business: change anything, then continue.</p>
 <fieldset class="field"><legend>Service</legend>
 <div class="svcmain">{{if .Services}}{{with index .Services 0}}{{template "svcrow" (svcrow 0 .Name .Minutes .Price $.Cur $.H.Durations)}}{{end}}{{else}}{{template "svcrow" (svcrow 0 "" 30 0.0 .Cur .H.Durations)}}{{end}}</div></fieldset>
 {{template "hours" .}}
-<p class="row"><button class="big">Looks good, continue</button><a href="/setup/type">Choose a different business type</a></p></form>
+<p class="row"><button class="btn btn-primary btn-lg">Looks good, continue</button><a href="/setup/type">Choose a different business type</a></p></form>
 <script>(function(){var n=document.querySelectorAll('#svcs .svc').length+1;
 document.getElementById('addsvc').onclick=function(){var t=document.getElementById('svctpl').innerHTML.replace(/__i__/g,'n'+(n++));document.getElementById('svcs').insertAdjacentHTML('beforeend',t);var r=document.getElementById('svcs').lastElementChild;r.querySelector('input[type=text]').focus()};
 document.getElementById('svcs').addEventListener('click',function(e){if(e.target.classList.contains('rm'))e.target.closest('.svc').remove()})})()</script>
 {{else}}<h1>What kind of business?</h1>
-<div class="card presets">{{range .Presets}}<form method="post" action="/setup/type"><button class="big{{if eq .Key $.V.biz_type}} on{{end}}" name="preset" value="{{.Key}}">{{.Label}}</button></form>{{end}}</div>
+<div class="card card-border bg-base-100 block p-4 md:p-5 mb-3.5 presets">{{range .Presets}}<form method="post" action="/setup/type"><button class="btn btn-outline btn-lg h-16 w-full{{if eq .Key $.V.biz_type}} btn-active{{end}}" name="preset" value="{{.Key}}">{{.Label}}</button></form>{{end}}</div>
 <p class="muted">Each type fills in its usual services, hours and slot length. You only click OK.</p>{{end}}
 {{template "foot" .}}{{end}}
 
@@ -154,11 +174,11 @@ document.getElementById('svcs').addEventListener('click',function(e){if(e.target
 <form method="post" action="/calendar/block"><input type="hidden" name="week" value="{{.Week}}"><input type="hidden" name="day" value="{{.Day}}"><input type="hidden" name="at" value="{{.At}}"><input type="hidden" name="on" value="1"><button class="lnk" title="Remove this slot on this date only">Remove</button></form></span>{{end}}{{end}}{{end}}
 
 {{define "calendar"}}{{template "head" .}}
-<div class="calbar"><h1>Calendar</h1><span class="range">{{.Range}}</span>
-<span class="nav"><a class="btn" href="/calendar?week={{.Prev}}" aria-label="Previous week">&lsaquo;</a><a class="btn" href="/calendar">Today</a><a class="btn" href="/calendar?week={{.Next}}" aria-label="Next week">&rsaquo;</a></span></div>
-{{if .Move}}<p class="row"><span class="pill">Moving booking {{.Move}}: pick a free time</span><a href="/calendar?week={{.Week}}&day={{.Day}}">Stop moving</a></p>{{end}}
+<div class="calbar"><h1>Calendar</h1><span class="calrange">{{.Range}}</span>
+<span class="nav"><a class="btn btn-outline btn-sm max-md:btn-md" href="/calendar?week={{.Prev}}" aria-label="Previous week">&lsaquo;</a><a class="btn btn-outline btn-sm max-md:btn-md" href="/calendar">Today</a><a class="btn btn-outline btn-sm max-md:btn-md" href="/calendar?week={{.Next}}" aria-label="Next week">&rsaquo;</a></span></div>
+{{if .Move}}<p class="row"><span class="badge badge-ghost h-auto min-h-6">Moving booking {{.Move}}: pick a free time</span><a href="/calendar?week={{.Week}}&day={{.Day}}">Stop moving</a></p>{{end}}
 <nav class="daytabs">{{range .Days}}<a href="/calendar?week={{$.Week}}&day={{.Date}}{{if $.Move}}&move={{$.Move}}{{end}}" class="{{if .Sel}}on{{end}}{{if .Today}} today{{end}}">{{.Short}}</a>{{end}}</nav>
-<div class="card calwrap"><div class="calhead">
+<div class="card card-border bg-base-100 block p-4 md:p-5 mb-3.5 calwrap"><div class="calhead">
 <div></div>{{range .Days}}<div class="dhead c{{.Col}}{{if .Sel}} sel{{end}}{{if .Today}} today{{end}}"><div class="dl">{{.Label}}</div>
 {{if not .Past}}<form method="post" action="/calendar/day"><input type="hidden" name="week" value="{{$.Week}}"><input type="hidden" name="day" value="{{$.Day}}"><input type="hidden" name="date" value="{{.Date}}">
 {{if .Closed}}<span class="tag">Unavailable</span> <button class="lnk" name="open" value="1">Reopen</button>{{else if .Special}}<span class="tag">Special hours</span> <button class="lnk" name="open" value="1">Usual hours</button>{{else if .Open}}<button class="lnk" onclick="return confirm('Close {{.Label}} for bookings?')">Close this day</button>{{else}}<span class="tag">Unavailable</span>{{end}}</form>
@@ -170,93 +190,93 @@ document.getElementById('svcs').addEventListener('click',function(e){if(e.target
 {{end}}</div></div>
 <p class="muted">Remove takes one time off that date only. Close this day marks the whole date unavailable. Your usual hours are in <a href="/settings">Settings</a>.</p>
 <h2 id="book">Add a walk-in or phone booking</h2>
-<form class="card" method="post" action="/calendar/book"><input type="hidden" name="week" value="{{.Week}}"><input type="hidden" name="day" value="{{.Day}}">
-<label>Name</label><input type="text" name="name" required>
-<label>Phone (optional)</label><input type="text" name="phone">
-<label>Service</label><select name="service">{{range .Services}}<option value="{{.SKU}}">{{.Name}} ({{.Minutes}} min)</option>{{end}}</select>
-<label>Time (YYYY-MM-DD HH:MM)</label><input type="text" name="at" value="{{.At}}" placeholder="2026-11-23 10:00" required>
-<p><button>Book</button></p></form>
+<form class="card card-border bg-base-100 block p-4 md:p-5 mb-3.5" method="post" action="/calendar/book"><input type="hidden" name="week" value="{{.Week}}"><input type="hidden" name="day" value="{{.Day}}">
+<label>Name</label><input type="text" class="input" name="name" required>
+<label>Phone (optional)</label><input type="text" class="input" name="phone">
+<label>Service</label><select class="select" name="service">{{range .Services}}<option value="{{.SKU}}">{{.Name}} ({{.Minutes}} min)</option>{{end}}</select>
+<label>Time (YYYY-MM-DD HH:MM)</label><input type="text" class="input" name="at" value="{{.At}}" placeholder="2026-11-23 10:00" required>
+<p><button class="btn btn-primary">Book</button></p></form>
 {{template "foot" .}}{{end}}
 
 {{define "svcrow"}}<div class="svc"><input type="hidden" name="svc_idx" value="{{.I}}">
 <input type="text" name="svc_name_{{.I}}" value="{{.Name}}" placeholder="Service name" aria-label="Service name" class="svcname">
 <div class="seg small" role="radiogroup" aria-label="Duration">{{range .Durs}}<label><input type="radio" name="svc_min_{{$.I}}" value="{{.}}" {{if eq . $.Min}}checked{{end}}><span>{{.}}</span></label>{{end}}<span class="muted">min</span></div>
 <span class="price"><span class="muted">{{.Cur}}</span><input type="number" name="svc_price_{{.I}}" value="{{money .Price}}" min="0" step="0.01" aria-label="Price"></span>
-<button type="button" class="ghost rm" aria-label="Remove {{.Name}}">&times;</button></div>{{end}}
+<button type="button" class="btn btn-outline btn-square rm" aria-label="Remove {{.Name}}">&times;</button></div>{{end}}
 
 {{define "payment"}}<div id="payment"></div>
 {{if and .Pay.Set (not .Setup)}}<div class="payset">{{range .Pay.Set}}<div class="row"><strong>{{.Label}}</strong><span class="muted">{{.Detail}}</span>
 <a href="/settings?pay={{.Key}}#payment">Edit</a><button class="lnk" name="pay_remove" value="{{.Key}}">Remove</button></div>{{end}}
 {{if .Pay.Next}}<p><a href="/settings?pay={{.Pay.Next}}#payment">+ Add another way to pay</a></p>{{end}}</div>{{end}}
 <div class="paycards" role="radiogroup" aria-label="How customers pay">{{range .Pay.Methods}}<label class="paycard"><input type="radio" name="pay_method" value="{{.Key}}" {{if eq .Key $.Pay.Method}}checked{{end}}><span><strong>{{.Label}}</strong><small>{{.Detail}}</small></span></label>{{end}}</div>
-<div class="pp pp-upi"><label>UPI ID</label><input type="text" name="upi_id" value="{{.V.upi_id}}" placeholder="shop@okhdfc">
+<div class="pp pp-upi"><label>UPI ID</label><input type="text" class="input" name="upi_id" value="{{.V.upi_id}}" placeholder="shop@okhdfc">
 <p class="muted">Each order gets its own UPI QR with the amount filled in.</p>
-<details class="mini"><summary>change name</summary><label>Name customers see (default: your shop name)</label><input type="text" name="upi_name" value="{{.V.upi_name}}"></details></div>
-<div class="pp pp-qr"><label>QR image (.png or .jpg)</label><input type="file" name="qr" accept="image/png,image/jpeg">
+<details class="mini"><summary>change name</summary><label>Name customers see (default: your shop name)</label><input type="text" class="input" name="upi_name" value="{{.V.upi_name}}"></details></div>
+<div class="pp pp-qr"><label>QR image (.png or .jpg)</label><input type="file" class="file-input w-full max-w-sm" name="qr" accept="image/png,image/jpeg">
 {{if .V.qr_path}}<p><img src="/payment-qr" alt="payment QR" style="max-width:140px;border:1px solid var(--line)"></p>{{end}}
 <p class="muted">The QR from your bank or wallet app: PayNow, PromptPay, Pix, GiroCode...</p></div>
-<div class="pp pp-link"><label>Payment link</label><input type="url" name="pay_link" value="{{.V.pay_link}}" placeholder="https://...">
+<div class="pp pp-link"><label>Payment link</label><input type="url" class="input" name="pay_link" value="{{.V.pay_link}}" placeholder="https://...">
 <p class="muted">PayPal.me, Stripe, Revolut, Wise or your bank: any link.</p></div>
-<div class="pp pp-bank"><label>Bank transfer details</label><textarea name="pay_note" rows="2" placeholder="Bank: X, Account: Y, IFSC/IBAN: Z">{{.V.pay_note}}</textarea>
+<div class="pp pp-bank"><label>Bank transfer details</label><textarea class="textarea" name="pay_note" rows="2" placeholder="Bank: X, Account: Y, IFSC/IBAN: Z">{{.V.pay_note}}</textarea>
 <p class="muted">Sent with the total; you click Payment received when it arrives.</p></div>
 {{if .Setup}}<p class="muted"><a href="/setup/3?pay={{.Pay.Next}}">+ Add another way to pay</a> after saving this one: the ones you set are all kept.</p>{{end}}
 {{end}}
 
 {{define "channels"}}
-<div class="card">{{range .Chans}}<div class="row"><strong>{{.Label}}</strong><span class="pill">{{.Status}}</span>
-{{if .Linkable}}<form method="post" action="/channels/whatsapp/{{.Account}}/link?ret={{$.Ret}}"><button class="ghost">Link again</button></form>{{end}}
-{{if eq .Name "whatsapp"}}<form method="post" action="/channels/whatsapp/{{.Account}}/remove?ret={{$.Ret}}"><button class="ghost">Remove</button></form>{{end}}</div>
-{{if .Linkable}}<form class="row" method="post" action="/channels/whatsapp/{{.Account}}/link?ret={{$.Ret}}"><input type="tel" name="phone" placeholder="Number of the WhatsApp phone, e.g. +91 98765 43210" required style="max-width:22em"><button class="ghost">Link with phone number</button></form>
+<div class="card card-border bg-base-100 block p-4 md:p-5 mb-3.5">{{range .Chans}}<div class="row"><strong>{{.Label}}</strong><span class="badge badge-ghost h-auto min-h-6">{{.Status}}</span>
+{{if .Linkable}}<form method="post" action="/channels/whatsapp/{{.Account}}/link?ret={{$.Ret}}"><button class="btn btn-outline">Link again</button></form>{{end}}
+{{if eq .Name "whatsapp"}}<form method="post" action="/channels/whatsapp/{{.Account}}/remove?ret={{$.Ret}}"><button class="btn btn-outline">Remove</button></form>{{end}}</div>
+{{if .Linkable}}<form class="row" method="post" action="/channels/whatsapp/{{.Account}}/link?ret={{$.Ret}}"><input type="tel" name="phone" placeholder="Number of the WhatsApp phone, e.g. +91 98765 43210" required style="max-width:22em"><button class="btn btn-outline">Link with phone number</button></form>
 <p class="muted">No second screen to scan from? Link with the phone number instead: you get an 8-character code to type on that phone.</p>{{end}}
 {{if .PairCode}}<p>Code for the phone: <strong style="font-size:1.6em;letter-spacing:.15em">{{.PairCode}}</strong></p><p class="muted">On the phone with that number: WhatsApp &gt; Settings &gt; Linked devices &gt; Link a device &gt; Link with phone number instead, then type this code.</p>{{end}}
 {{if .QR}}<p><img src="/channels/whatsapp/{{.Account}}/qr.png" alt="pairing code" width="300" height="300"></p><p class="muted">On the phone: WhatsApp > Settings > Linked devices > Link a device, then point the camera at this code. The code refreshes every few seconds; scan the latest one.</p>{{end}}
 {{else}}<p class="muted">No chat channel connected yet.</p>{{end}}</div>
-<div class="card"><form class="row" method="post" action="/channels/whatsapp?ret={{.Ret}}"><input type="hidden" name="account" value="{{.NextWA}}"><button>Connect WhatsApp</button></form>
-<p class="warn">WhatsApp is connected through an unofficial client. Use a spare number, at your own risk: WhatsApp may block numbers that use unofficial clients.</p></div>
-<form class="card" method="post" action="/channels/telegram?ret={{.Ret}}">
+{{if or (not .Reach) .Reach.whatsapp}}<div class="card card-border bg-base-100 block p-4 md:p-5 mb-3.5"><form class="row" method="post" action="/channels/whatsapp?ret={{.Ret}}"><input type="hidden" name="account" value="{{.NextWA}}"><button class="btn btn-primary">Connect WhatsApp</button></form>
+<p class="warn alert alert-warning alert-soft">WhatsApp is connected through an unofficial client. Use a spare number, at your own risk: WhatsApp may block numbers that use unofficial clients.</p></div>{{end}}
+{{if or (not .Reach) .Reach.telegram}}<form class="card card-border bg-base-100 block p-4 md:p-5 mb-3.5" method="post" action="/channels/telegram?ret={{.Ret}}">
 <p><strong>Connect Telegram</strong> (official, free)</p>
 <ol class="muted"><li>In Telegram, open a chat with <strong>@BotFather</strong>.</li><li>Send <code>/newbot</code>, then choose a name and a username that ends in "bot".</li><li>BotFather replies with a token like <code>123456:ABC...</code>. Copy it and paste it here.</li></ol>
 {{if .TG}}<p>Connected bot token: <code>{{.TG}}</code></p>{{end}}
-<div class="row"><input type="password" name="token" placeholder="123456:ABC..." style="flex:1" autocomplete="off"><button>Connect Telegram</button>{{if .TG}}<button class="ghost" name="remove" value="1">Remove</button>{{end}}</div></form>
-{{template "website" .}}
+<div class="row"><input type="password" class="input" name="token" placeholder="123456:ABC..." autocomplete="off"><button class="btn btn-primary">Connect Telegram</button>{{if .TG}}<button class="btn btn-outline" name="remove" value="1">Remove</button>{{end}}</div></form>{{end}}
+{{if or (not .Reach) .Reach.web}}{{template "website" .}}{{end}}
 {{end}}
 
-{{define "website"}}{{with .Web}}<div class="card" id="website">
-<div class="row"><strong>Website (your own public chat link)</strong><span class="pill">{{if eq .State "on"}}online{{else if eq .State "starting"}}connecting{{else if eq .State "error"}}stopped{{else}}off{{end}}</span></div>
+{{define "website"}}{{with .Web}}<div class="card card-border bg-base-100 block p-4 md:p-5 mb-3.5" id="website">
+<div class="row"><strong>Website (your own public chat link)</strong><span class="badge badge-ghost h-auto min-h-6">{{if eq .State "on"}}online{{else if eq .State "starting"}}connecting{{else if eq .State "error"}}stopped{{else}}off{{end}}</span></div>
 <p class="muted">Customers chat with your shop in their browser, from any phone or computer, with a free link of your own: <em>yourname.{{$.LinkDomain}}</em>. It stays the same after a restart. Your shop page stays on this computer only.</p>
 {{if .LinkHost}}<p>Your free link: <strong>https://{{.LinkHost}}</strong></p>
-{{if $.LinkOff}}<p class="warn">This link is off: {{$.LinkOff}}. Questions: <a href="mailto:io@deemwar.com">io@deemwar.com</a></p>{{end}}
+{{if $.LinkOff}}<p class="warn alert alert-warning alert-soft">This link is off: {{$.LinkOff}}. Questions: <a href="mailto:io@deemwar.com">io@deemwar.com</a></p>{{end}}
 {{if eq .State "on"}}<p>Online: <a href="{{.URL}}" target="_blank" rel="noopener"><strong>{{.URL}}</strong></a>
-<button type="button" class="ghost" onclick="navigator.clipboard.writeText('{{.URL}}');this.textContent='Copied'">Copy</button></p>
+<button type="button" class="btn btn-outline" onclick="navigator.clipboard.writeText('{{.URL}}');this.textContent='Copied'">Copy</button></p>
 <p><img src="/channels/website/qr.png" alt="QR code of your public chat link" width="260" height="260"></p>
-<p class="row" id="link-app" hidden><button type="button" class="ghost" onclick="OwnShopApp.shareText('{{$.Shop}}','{{.URL}}')">Share link</button><button type="button" class="ghost" id="qr-save">Download QR code</button></p>
+<p class="row" id="link-app" hidden><button type="button" class="btn btn-outline" onclick="OwnShopApp.shareText('{{$.Shop}}','{{.URL}}')">Share link</button><button type="button" class="btn btn-outline" id="qr-save">Download QR code</button></p>
 <script>(function(){if(!window.OwnShopApp||!OwnShopApp.saveImage)return;document.getElementById('link-app').hidden=false;document.getElementById('qr-save').onclick=async function(){const b=await (await fetch('/channels/website/qr.png')).blob(),r=new FileReader();r.onload=()=>OwnShopApp.saveImage('ownshop-link-qr.png',r.result.split(',')[1]);r.readAsDataURL(b)}})();</script>
 <p class="muted">Share the link or let customers scan the code. The link works while OwnShop AI is running and online (Wi-Fi or mobile data).</p>
-{{else if $.LinkErr}}<p class="warn">Offline: {{$.LinkErr}}</p>{{end}}
-<div class="row">{{if eq .State "off" "error"}}{{if $.SignedIn}}<form method="post" action="/channels/website/start?ret={{$.Ret}}"><button>Put my link online</button></form>{{end}}{{else}}<form method="post" action="/channels/website/stop?ret={{$.Ret}}"><button class="ghost">Take offline</button></form>{{end}}
-<form method="post" action="/channels/website/release?ret={{$.Ret}}" onsubmit="return confirm('Release https://{{.LinkHost}}? Someone else can take the name and your QR codes stop working.')"><button class="ghost">Release this link</button></form></div>
+{{else if $.LinkErr}}<p class="warn alert alert-warning alert-soft">Offline: {{$.LinkErr}}</p>{{end}}
+<div class="row">{{if eq .State "off" "error"}}{{if $.SignedIn}}<form method="post" action="/channels/website/start?ret={{$.Ret}}"><button class="btn btn-primary">Put my link online</button></form>{{end}}{{else}}<form method="post" action="/channels/website/stop?ret={{$.Ret}}"><button class="btn btn-outline">Take offline</button></form>{{end}}
+<form method="post" action="/channels/website/release?ret={{$.Ret}}" onsubmit="return confirm('Release https://{{.LinkHost}}? Someone else can take the name and your QR codes stop working.')"><button class="btn btn-outline">Release this link</button></form></div>
 {{if not $.SignedIn}}<p class="muted">Sign in again to put the link online.</p>
-<form method="post" action="/channels/website/signin?ret={{$.Ret}}"><button>Sign in with Google</button></form>{{end}}
+<form method="post" action="/channels/website/signin?ret={{$.Ret}}"><button class="btn btn-primary">Sign in with Google</button></form>{{end}}
 {{else if not $.LinkUp}}<p><strong>Coming soon.</strong> <span class="muted">The free link service is not reachable right now. This card works as soon as it answers.</span></p>
-<p><button disabled>Sign in with Google</button></p>
-{{else if $.SignedIn}}<form class="row" method="post" action="/channels/website/claim?ret={{$.Ret}}"><input type="text" name="name" id="lname" placeholder="myshop" pattern="[a-z0-9-]{3,30}" required autocomplete="off"><span class="muted">.{{$.LinkDomain}}</span><button>Get my link</button></form>
+<p><button class="btn btn-primary" disabled>Sign in with Google</button></p>
+{{else if $.SignedIn}}<form class="row" method="post" action="/channels/website/claim?ret={{$.Ret}}"><input type="text" class="input" name="name" id="lname" placeholder="myshop" pattern="[a-z0-9-]{3,30}" required autocomplete="off"><span class="muted">.{{$.LinkDomain}}</span><button class="btn btn-primary">Get my link</button></form>
 <p class="muted" id="lavail"></p>
 <script>(function(){const i=document.getElementById('lname'),o=document.getElementById('lavail');let t;i.oninput=()=>{clearTimeout(t);t=setTimeout(async()=>{const v=i.value.trim().toLowerCase();if(!v){o.textContent='';return}const r=await fetch('/channels/website/available?name='+encodeURIComponent(v));const j=await r.json();o.textContent=j.available?('Available: https://'+j.hostname):('Not available'+(j.reason?': '+j.reason:''));},400)};})();</script>
 {{else}}<p class="muted">Sign in once with Google on our link page and pick a name. Free.</p>
-<form method="post" action="/channels/website/signin?ret={{$.Ret}}"><button>Sign in with Google</button></form>
+<form method="post" action="/channels/website/signin?ret={{$.Ret}}"><button class="btn btn-primary">Sign in with Google</button></form>
 <p class="muted">By continuing you accept the <a href="https://ownshopai.store/terms/" target="_blank" rel="noopener">Terms</a> and the <a href="https://ownshopai.store/privacy/" target="_blank" rel="noopener">Privacy policy</a>.</p>{{end}}
-{{if $.SignedIn}}<form method="post" action="/channels/website/signout?ret={{$.Ret}}"><button class="ghost">Sign out of the link service</button></form>{{end}}
+{{if $.SignedIn}}<form method="post" action="/channels/website/signout?ret={{$.Ret}}"><button class="btn btn-outline">Sign out of the link service</button></form>{{end}}
 <p class="muted">The OwnShop AI link service carries the chat between your customers and this computer. Nothing to install, no router settings.</p>
 </div>{{end}}{{end}}
 
 {{define "settings"}}{{template "head" .}}
 <h1>Settings</h1>
-<form class="card" method="post" action="/settings" enctype="multipart/form-data">
-<label>Shop name</label><input type="text" name="shop_name" value="{{.V.shop_name}}">
-<label>Currency</label><input type="text" name="currency" value="{{.V.currency}}">
-<label>Address line (on invoice and receipt)</label><input type="text" name="address" value="{{.V.address}}">
-<label>Receipt footer</label><input type="text" name="receipt_footer" value="{{.V.receipt_footer}}">
-<label>Privacy note for your web chat (optional: how you use customers' details, and how to reach you)</label><input type="text" name="privacy_note" value="{{.V.privacy_note}}" maxlength="300" placeholder="We use your number only for your orders. Questions: shop@example.com">
+<form class="card card-border bg-base-100 block p-4 md:p-5 mb-3.5" method="post" action="/settings" enctype="multipart/form-data">
+<label>Shop name</label><input type="text" class="input" name="shop_name" value="{{.V.shop_name}}">
+<label>Currency</label><input type="text" class="input" name="currency" value="{{.V.currency}}">
+<label>Address line (on invoice and receipt)</label><input type="text" class="input" name="address" value="{{.V.address}}">
+<label>Receipt footer</label><input type="text" class="input" name="receipt_footer" value="{{.V.receipt_footer}}">
+<label>Privacy note for your web chat (optional: how you use customers' details, and how to reach you)</label><input type="text" class="input" name="privacy_note" value="{{.V.privacy_note}}" maxlength="300" placeholder="We use your number only for your orders. Questions: shop@example.com">
 {{template "sells" .}}
 {{if and .V.sells (ne .V.sells "products")}}<h2>Bookings (services)</h2>
 {{template "hours" .}}{{end}}
@@ -266,22 +286,22 @@ document.getElementById('svcs').addEventListener('click',function(e){if(e.target
 <label><input type="checkbox" name="ucp_enabled" value="on" {{if eq .V.ucp_enabled "on"}}checked{{end}}> Let AI agents shop here</label><input type="hidden" name="ucp_enabled" value="">
 <p class="muted">Turns on the Universal Commerce Protocol on this computer only (<code>/.well-known/ucp</code>, MCP at <code>/ucp/mcp</code>): an agent can search products, book and place orders, which wait for your Payment received like any other.</p>
 <h2>Sending limits</h2>
-<label>Daily send cap (messages per day, per connected number or bot)</label><input type="number" name="daily_send_cap" min="0" value="{{if .V.daily_send_cap}}{{.V.daily_send_cap}}{{else}}200{{end}}">
+<label>Daily send cap (messages per day, per connected number or bot)</label><input type="number" class="input" name="daily_send_cap" min="0" value="{{if .V.daily_send_cap}}{{.V.daily_send_cap}}{{else}}200{{end}}">
 <p class="muted">The shop only answers people who wrote first, plus updates on their own order. It pauses while "typing", sends at most one message every 2 seconds per chat, and never broadcasts.</p>
-<p><button>Save</button></p></form>
+<p><button class="btn btn-primary">Save</button></p></form>
 <h2>Chat channels</h2>
 {{template "channels" .}}
 <div id="always-on" hidden><h2>Always on (Android)</h2>
-<div class="card"><p id="always-on-state"></p>
+<div class="card card-border bg-base-100 block p-4 md:p-5 mb-3.5"><p id="always-on-state"></p>
 <p class="muted">The shop answers customers only while it runs. Let it run in the background without limits: on Motorola, Settings &gt; Battery &gt; App battery usage &gt; OwnShop AI &gt; Unrestricted (other phones: App info &gt; Battery).</p>
-<div class="row"><button type="button" id="always-on-ask">Allow running all the time</button><button type="button" class="ghost" onclick="OwnShopApp.openBatterySettings()">Open battery settings</button></div></div></div>
+<div class="row"><button type="button" class="btn btn-primary" id="always-on-ask">Allow running all the time</button><button type="button" class="btn btn-outline" onclick="OwnShopApp.openBatterySettings()">Open battery settings</button></div></div></div>
 <script>(function(){if(!window.OwnShopApp)return;var d=document.getElementById('always-on'),s=document.getElementById('always-on-state'),b=document.getElementById('always-on-ask');
 function show(){var ok=OwnShopApp.unrestricted();s.innerHTML=ok?'<b>On:</b> battery optimisation is off for OwnShop AI.':'<b>Off:</b> the phone may stop the shop to save battery.';b.hidden=ok}
 b.onclick=function(){OwnShopApp.askUnrestricted()};d.hidden=false;show();document.addEventListener('visibilitychange',show)})();</script>
 <h2 id="diagnostics">Diagnostics</h2>
-<div class="card"><p class="muted">The last 200 lines of the shop's log, for support. Folder names are hidden.</p>
+<div class="card card-border bg-base-100 block p-4 md:p-5 mb-3.5"><p class="muted">The last 200 lines of the shop's log, for support. Folder names are hidden.</p>
 <pre id="diag-log" style="max-height:20em;overflow:auto;white-space:pre-wrap;font-size:.8em">Loading...</pre>
-<div class="row"><button type="button" id="diag-copy">Copy</button><button type="button" class="ghost" id="diag-share" hidden>Share logs</button><button type="button" class="ghost" id="diag-reload">Reload</button></div></div>
+<div class="row"><button type="button" class="btn btn-primary" id="diag-copy">Copy</button><button type="button" class="btn btn-outline" id="diag-share" hidden>Share logs</button><button type="button" class="btn btn-outline" id="diag-reload">Reload</button></div></div>
 <script>(function(){var p=document.getElementById('diag-log'),c=document.getElementById('diag-copy'),s=document.getElementById('diag-share');
 function load(){fetch('/diagnostics/log').then(function(r){return r.text()}).then(function(t){p.textContent=t||'(empty)';p.scrollTop=p.scrollHeight}).catch(function(){p.textContent='Could not read the log.'})}
 c.onclick=function(){var t=p.textContent,done=function(){c.textContent='Copied';setTimeout(function(){c.textContent='Copy'},2000)};
@@ -290,126 +310,145 @@ function sel(){var a=document.createElement('textarea');a.value=t;document.body.
 if(window.OwnShopApp&&OwnShopApp.shareText){s.hidden=false;s.onclick=function(){OwnShopApp.shareText('OwnShop AI log',p.textContent)}}
 document.getElementById('diag-reload').onclick=load;load()})();</script>
 <h2 id="updates">Updates</h2>
-{{if .Android}}<div class="card"><p>You have OwnShop AI version <b>{{.Upd.Version}}</b>. <a href="/updates">Check for updates</a></p></div>{{else}}
-<div class="card"><p>You have OwnShop AI version <b>{{.Upd.Version}}</b>.</p>
+{{if .Android}}<div class="card card-border bg-base-100 block p-4 md:p-5 mb-3.5"><p>You have OwnShop AI version <b>{{.Upd.Version}}</b>. <a class="link" href="/updates">Check for updates</a></p></div>{{else}}
+<div class="card card-border bg-base-100 block p-4 md:p-5 mb-3.5"><p>You have OwnShop AI version <b>{{.Upd.Version}}</b>.</p>
 {{if eq .Upd.State "checking"}}<p class="muted">Looking for a new version...</p>
 {{else if eq .Upd.State "downloading"}}<p>Downloading the new version{{if ge .Upd.Percent 0}}: {{.Upd.Percent}}%{{end}}. Please keep this window open and the computer on.</p>
 {{else if eq .Upd.State "installing"}}<p>{{.Upd.Note}}</p>
 {{else if eq .Upd.State "done"}}<p>{{.Upd.Note}}</p>
-{{else}}{{if eq .Upd.State "error"}}<p class="warn">{{.Upd.Err}}</p>{{end}}
+{{else}}{{if eq .Upd.State "error"}}<p class="warn alert alert-warning alert-soft">{{.Upd.Err}}</p>{{end}}
 {{if .Upd.Newer}}<p><b>A new version is ready: {{.Upd.Latest}}.</b></p>{{if .Upd.Notes}}<p class="muted">What is new: {{.Upd.Notes}}</p>{{end}}
 <p class="muted">Updating keeps your shop, products, orders and chats. OwnShop AI closes for about a minute and opens again by itself. The download is large (about 700 MB). On a Mac it opens the download for you to drag into Applications.</p>
-<form class="row" method="post" action="/update/install"><button>Update now</button></form>
+<form class="row" method="post" action="/update/install"><button class="btn btn-primary">Update now</button></form>
 {{else if .Upd.Latest}}<p class="muted">You have the newest version.</p>{{end}}
-<form class="row" method="post" action="/update/check"><button class="ghost">Check for updates</button></form>{{end}}</div>{{end}}
+<form class="row" method="post" action="/update/check"><button class="btn btn-outline">Check for updates</button></form>{{end}}</div>{{end}}
 <h2 id="start-over">Start over</h2>
-<div class="card"><p class="muted">Done testing? A backup of your data is saved first in the backups folder, so nothing is lost for good.</p>
-<div class="row"><a class="btn" href="/start-over/clear">Clear test data</a><a class="btn" href="/start-over/reset">Delete this shop and start a new one</a></div></div>
+<div class="card card-border bg-base-100 block p-4 md:p-5 mb-3.5"><p class="muted">Done testing? A backup of your data is saved first in the backups folder, so nothing is lost for good.</p>
+<div class="row"><a class="btn btn-outline" href="/start-over/clear">Clear test data</a><a class="btn btn-outline" href="/start-over/reset">Delete this shop and start a new one</a></div></div>
 {{template "foot" .}}{{end}}
 
 {{define "startover"}}{{template "head" .}}
 {{if eq .Kind "clear"}}<h1>Clear test data</h1>
-<div class="card"><p>This deletes every order, customer, chat message, hand-off, booking and blocked slot, and the invoice and receipt images. Order numbers start again at 1042.</p>
+<div class="card card-border bg-base-100 block p-4 md:p-5 mb-3.5"><p>This deletes every order, customer, chat message, hand-off, booking and blocked slot, and the invoice and receipt images. Order numbers start again at 1042.</p>
 <p class="muted">Kept: products and services, photos, settings, payment details, WhatsApp and Telegram.</p></div>
 {{else}}<h1>Delete this shop and start a new one</h1>
-<div class="card"><p>This deletes everything in the shop: orders, customers, chats, bookings, products and services, photos, the payment QR and all settings. Then you set up a new shop from step 1.</p>
+<div class="card card-border bg-base-100 block p-4 md:p-5 mb-3.5"><p>This deletes everything in the shop: orders, customers, chats, bookings, products and services, photos, the payment QR and all settings. Then you set up a new shop from step 1.</p>
 <p class="muted">Kept: the shop's address on this computer (port), and WhatsApp and Telegram unless you tick the box below.</p></div>{{end}}
-<form class="card" method="post" action="/start-over/{{.Kind}}">
+<form class="card card-border bg-base-100 block p-4 md:p-5 mb-3.5" method="post" action="/start-over/{{.Kind}}">
 <p class="muted">A backup is written first, to the backups folder inside your OwnShop folder. {{template "folder" "backups"}}</p>
 {{if eq .Kind "reset"}}<label class="choice"><input type="checkbox" name="disconnect" value="on"> Also disconnect WhatsApp and Telegram</label>{{end}}
-<label for="confirm">Type the shop name ({{.Shop}}) or CLEAR to confirm</label><input type="text" id="confirm" name="confirm" autocomplete="off" required autofocus>
-<p class="row"><button>{{if eq .Kind "clear"}}Clear test data{{else}}Delete this shop{{end}}</button><a href="/settings">Cancel</a></p></form>
+<label for="confirm">Type the shop name ({{.Shop}}) or CLEAR to confirm</label><input type="text" class="input" id="confirm" name="confirm" autocomplete="off" required autofocus>
+<p class="row"><button class="btn btn-primary">{{if eq .Kind "clear"}}Clear test data{{else}}Delete this shop{{end}}</button><a href="/settings">Cancel</a></p></form>
 {{template "foot" .}}{{end}}
 
 {{define "products"}}{{template "head" .}}
 <h1>{{if eq .Sells "services"}}Services{{else}}Products{{end}}</h1>
-{{if .Ignored}}<p class="warn">{{.Ignored}}</p>{{end}}
-<div class="card"><p>Your file: <code>products.xlsx</code> in your OwnShop folder. {{template "folder" "data"}}</p>
-{{if .File.Err}}<p class="warn">{{.File.Err}}</p>{{end}}
+{{if .Ignored}}<p class="warn alert alert-warning alert-soft">{{.Ignored}}</p>{{end}}
+<div class="card card-border bg-base-100 block p-4 md:p-5 mb-3.5"><p>Your file: <code>products.xlsx</code> in your OwnShop folder. {{template "folder" "data"}}</p>
+{{if .File.Err}}<p class="warn alert alert-warning alert-soft">{{.File.Err}}</p>{{end}}
 <p class="muted">{{if .File.Loaded}}Read at {{.File.Loaded}}: {{plural .File.Products "row"}}, {{plural .File.FAQ "question"}}.{{else}}Not read yet.{{end}} Edit the file on your computer and save it; the shop reads it again by itself. Stock is written back into it after each order.</p>
-<form class="row" method="post" action="/products/reload"><button>I updated my file</button></form>
-<form class="row" method="post" action="/products/upload" enctype="multipart/form-data" style="margin-top:8px"><input type="file" name="file" accept=".xlsx"><button class="ghost">Replace with another file</button></form></div>
-<div class="card"><p class="muted">Photos: put a file named after the product ID in the images folder inside your OwnShop folder {{template "folder" "images"}} (for example <code>HONEY-01.jpg</code>), or upload one below. Customers see it when they search, add to their order, and on the invoice.</p>
-<table><tr><th>Photo</th><th>Name</th><th>Type</th><th>Price ({{.Cur}})</th><th>Stock</th></tr>
-{{range .Products}}<tr><td class="photo">{{if index $.Photos .SKU}}<img src="/products/{{.SKU}}/photo" alt="" width="64" height="64">{{else}}<span class="muted">none</span>{{end}}
-<form method="post" action="/products/{{.SKU}}/photo" enctype="multipart/form-data"><input type="file" name="photo" accept=".jpg,.jpeg,.png,.webp" onchange="this.form.submit()" aria-label="Photo for {{.Name}}"></form></td>
-<td>{{.Name}}<div class="muted">{{.SKU}} · {{.Description}}</div></td>
-{{if .IsService}}<td>service</td><td colspan="2"><form class="row" method="post" action="/products/service"><input type="hidden" name="name" value="{{.Name}}"><input type="text" name="price" value="{{money .Price}}" aria-label="Price"><input type="text" name="minutes" value="{{.Minutes}}" aria-label="Minutes"> min<button class="ghost">Save</button></form></td>
-{{else}}<td>product</td><td>{{money .Price}}</td><td>{{.Stock}}</td>{{end}}</tr>
+<form class="row" method="post" action="/products/reload"><button class="btn btn-primary">I updated my file</button></form>
+<form class="row" method="post" action="/products/upload" enctype="multipart/form-data" style="margin-top:8px"><input type="file" class="file-input w-full max-w-sm" name="file" accept=".xlsx"><button class="btn btn-outline">Replace with another file</button></form></div>
+<div class="card card-border bg-base-100 block p-4 md:p-5 mb-3.5"><p class="muted">Photos: put a file named after the product ID in the images folder inside your OwnShop folder {{template "folder" "images"}} (for example <code>HONEY-01.jpg</code>), or upload one below. Customers see it when they search, add to their order, and on the invoice.</p>
+<table class="table tcards"><tr><th>Photo</th><th>Name</th><th>Type</th><th>Price ({{.Cur}})</th><th>Stock</th></tr>
+{{range .Products}}<tr class="prow"><td class="photo">{{if index $.Photos .SKU}}<img src="/products/{{.SKU}}/photo" alt="" width="64" height="64">{{else}}<span class="nophoto muted">no photo</span>{{end}}
+<form method="post" action="/products/{{.SKU}}/photo" enctype="multipart/form-data"><label class="btn btn-ghost btn-xs max-md:btn-sm mt-1 px-1">{{if index $.Photos .SKU}}Change{{else}}Add photo{{end}}<input type="file" class="hidden" name="photo" accept=".jpg,.jpeg,.png,.webp" onchange="this.form.submit()" aria-label="Photo for {{.Name}}"></label></form></td>
+<td class="pmain"><strong>{{.Name}}</strong><div class="muted">{{.SKU}} · {{.Description}}</div>{{if not .IsService}}<div class="md:hidden mt-1"><strong>{{$.Cur}} {{money .Price}}</strong> <span class="muted">· {{.Stock}} in stock</span></div>{{end}}</td>
+{{if .IsService}}<td class="max-md:!hidden">service</td><td colspan="2" class="psvc"><form class="row" method="post" action="/products/service"><input type="hidden" name="name" value="{{.Name}}"><input type="text" name="price" value="{{money .Price}}" aria-label="Price" class="input w-28" inputmode="decimal"><input type="text" name="minutes" value="{{.Minutes}}" aria-label="Minutes" class="input w-20" inputmode="numeric"> min<button class="btn btn-outline">Save</button></form></td>
+{{else}}<td class="max-md:!hidden">product</td><td class="max-md:!hidden">{{money .Price}}</td><td class="max-md:!hidden">{{.Stock}}</td>{{end}}</tr>
 {{else}}<tr><td colspan="5" class="muted">No products yet.</td></tr>{{end}}</table></div>
 {{template "foot" .}}{{end}}
 
 {{define "orders"}}{{template "head" .}}
-<h1>Orders</h1>
+<h1>{{if eq .Sells "services"}}Bookings{{else}}Orders{{end}}</h1>
 {{if .PubURL}}<p class="muted">Your public web chat: <a href="{{.PubURL}}" target="_blank" rel="noopener">{{.PubURL}}</a></p>{{end}}
 <p class="muted">Also in <code>orders.csv</code> in your OwnShop folder (opens in Excel), kept up to date. <a href="/orders.csv">Download</a> {{template "folder" "data"}}</p>
-{{range $o := .Orders}}<div class="card" id="order-{{$o.ID}}">
-<div class="row"><strong>Order {{$o.ID}}</strong><span class="pill">{{$o.StatusLabel}}</span>{{if eq $o.Channel "ucp"}}<span class="pill">From an AI agent (UCP)</span>{{end}}
+{{if eq .Sells "services"}}<div role="tablist" class="tabs tabs-box mb-4 w-fit max-w-full">{{range $t := (list "upcoming" "past" "cancelled")}}<a role="tab" href="/orders?show={{$t}}" class="tab min-h-11{{if eq $t $.Show}} tab-active{{end}}"{{if eq $t $.Show}} aria-selected="true"{{end}}>{{title $t}} <span class="ml-1.5 opacity-60">{{index $.Counts $t}}</span></a>{{end}}</div>
+{{range $o := .Orders}}{{template "booking" (dict "O" $o "D" $)}}{{else}}<div class="card card-border bg-base-100 block p-4 muted">No {{.Show}} bookings.</div>{{end}}
+{{if .Freed}}<h2>Cancelled, time still ahead</h2><div class="opacity-70">{{range $o := .Freed}}{{template "booking" (dict "O" $o "D" $)}}{{end}}</div>{{end}}
+{{else}}{{range $o := .Orders}}<div class="card card-border bg-base-100 block p-4 md:p-5 mb-3.5" id="order-{{$o.ID}}">
+<div class="row"><strong>{{if eq $.Sells "services"}}Booking{{else}}Order{{end}} {{$o.ID}}</strong><span class="badge badge-ghost h-auto min-h-6">{{$o.StatusLabel}}</span>{{if eq $o.Channel "ucp"}}<span class="badge badge-ghost h-auto min-h-6">From an AI agent (UCP)</span>{{end}}
 <span class="muted">{{$o.Customer.Name}} {{with index $.PubPhones $o.Customer.Phone}}{{.}} (web, not verified){{else}}{{$o.Customer.Phone}}{{if $o.Customer.Channel}} ({{$o.Customer.Channel}}){{end}}{{end}} - {{$o.Created}}{{if $o.SlotLabel}} - delivery {{$o.SlotLabel}}{{end}}</span></div>
-<table><tr><th>Item</th><th>Qty</th><th>Unit</th><th>Amount</th></tr>
-{{range $o.Items}}<tr><td>{{.Name}}</td><td>{{.Qty}}</td><td>{{money .Price}}</td><td>{{money (mulf .Qty .Price)}}</td></tr>{{end}}
-<tr><td colspan="3"><strong>Total</strong> <span class="muted">{{$o.Invoice}}{{if $o.Paid}} paid {{$o.PaidAt}}{{else}} unpaid{{end}}</span></td><td><strong>{{$.Cur}} {{money $o.Total}}</strong></td></tr></table>
+<ul class="my-2 list-none p-0 md:hidden">{{range $o.Items}}<li>{{.Name}} · {{.Qty}} × {{$.Cur}} {{money .Price}}</li>{{end}}<li class="mt-1"><strong>Total {{$.Cur}} {{money $o.Total}}</strong> <span class="muted">{{$o.Invoice}}{{if $o.Paid}} paid {{$o.PaidAt}}{{else}} unpaid{{end}}</span></li></ul>
+<table class="table table-sm my-2 max-md:hidden"><tr><th>Item</th><th class="text-right">Qty</th><th class="text-right">Unit</th><th class="text-right">Amount</th></tr>
+{{range $o.Items}}<tr><td>{{.Name}}</td><td class="text-right">{{.Qty}}</td><td class="text-right whitespace-nowrap">{{money .Price}}</td><td class="text-right whitespace-nowrap">{{money (mulf .Qty .Price)}}</td></tr>{{end}}
+<tr><td colspan="3"><strong>Total</strong> <span class="muted">{{$o.Invoice}}{{if $o.Paid}} paid {{$o.PaidAt}}{{else}} unpaid{{end}}</span></td><td class="text-right whitespace-nowrap"><strong>{{$.Cur}} {{money $o.Total}}</strong></td></tr></table>
 {{if and (ne $o.Status "delivered") (ne $o.Status "cancelled")}}<form class="row" method="post" action="/orders/{{$o.ID}}/status" style="margin-top:12px">
-{{range steps}}<button name="to" value="{{.}}" {{if ne . $o.Next}}disabled{{end}}>{{label .}}</button>{{end}}
-<button class="ghost" name="to" value="cancelled" onclick="return confirm('Cancel order {{$o.ID}}? Its items go back in stock.')">Cancel</button></form>{{end}}
-{{if $o.BookAt}}<form class="row" method="post" action="/orders/{{$o.ID}}/book" style="margin-top:8px"><span class="muted">Booked for</span><input type="datetime-local" name="at" value="{{$o.BookInput}}"><button class="ghost">Change time</button></form>{{end}}
-<form class="row" method="post" action="/orders/{{$o.ID}}/deliver" style="margin-top:8px"><span class="muted">Deliver to{{if $o.MapURL}} (<a href="{{$o.MapURL}}" target="_blank">map</a>){{end}}</span><input type="text" name="deliver_to" value="{{$o.DeliverTo}}" placeholder="No address yet" style="flex:1"><button class="ghost">Save</button></form>
+{{range steps}}<button class="btn btn-primary" name="to" value="{{.}}" {{if ne . $o.Next}}disabled{{end}}>{{label .}}</button>{{end}}
+<button class="btn btn-outline" name="to" value="cancelled" onclick="return confirm('Cancel order {{$o.ID}}? Its items go back in stock.')">Cancel</button></form>{{end}}
+{{if $o.BookAt}}<form class="row" method="post" action="/orders/{{$o.ID}}/book" style="margin-top:8px"><span class="muted">Booked for</span><input type="datetime-local" class="input" name="at" value="{{$o.BookInput}}"><button class="btn btn-outline">Change time</button></form>{{end}}
+<form class="row" method="post" action="/orders/{{$o.ID}}/deliver" style="margin-top:8px"><span class="muted">Deliver to{{if $o.MapURL}} (<a href="{{$o.MapURL}}" target="_blank">map</a>){{end}}</span><input type="text" class="input" name="deliver_to" value="{{$o.DeliverTo}}" placeholder="No address yet"><button class="btn btn-outline">Save</button></form>
 {{if $o.Receipt}}<p class="muted">Receipt: <a href="/orders/{{$o.ID}}/receipt.png" target="_blank">view</a> - <a href="/orders/{{$o.ID}}/receipt.png?download=1">download</a></p>{{end}}
-<form class="row" method="post" action="/orders/{{$o.ID}}/reply" style="margin-top:8px"><input type="text" name="text" placeholder="Reply to {{$o.Customer.Name}}" style="flex:1"><button class="ghost">Send</button></form>
-</div>{{else}}<div class="card muted">No orders yet.</div>{{end}}
+<form class="row" method="post" action="/orders/{{$o.ID}}/reply" style="margin-top:8px"><input type="text" class="input" name="text" placeholder="Reply to {{$o.Customer.Name}}"><button class="btn btn-outline">Send</button></form>
+</div>{{else}}<div class="card card-border bg-base-100 block p-4 md:p-5 mb-3.5 muted">No orders yet.</div>{{end}}{{end}}
 {{template "foot" .}}{{end}}
+
+{{define "booking"}}<div class="card card-border bg-base-100 block p-4 mb-3" id="order-{{$.O.ID}}">
+<div class="flex items-start justify-between gap-3"><div class="order-2 flex flex-none flex-col items-end gap-1"><span class="badge badge-ghost h-auto min-h-6">{{$.O.StatusLabel}}</span><strong class="whitespace-nowrap">{{$.D.Cur}} {{money $.O.Total}}</strong></div><div class="order-1 min-w-0"><p class="m-0 font-semibold">{{or $.O.Customer.Name $.O.Customer.Phone}}</p>
+<p class="m-0">{{range $i, $it := $.O.Items}}{{if $i}}, {{end}}{{$it.Name}}{{end}}</p>
+<p class="muted m-0">{{if $.O.BookAt}}{{$.O.SlotLabel}}{{else}}Not booked yet{{end}} · #{{$.O.ID}}</p></div>
+</div>
+<details class="mt-2"><summary class="btn btn-ghost btn-sm max-md:btn-md -ml-2">Manage</summary><div class="pt-2">
+<p class="muted">{{$.O.Customer.Name}} {{with index $.D.PubPhones $.O.Customer.Phone}}{{.}} (web, not verified){{else}}{{$.O.Customer.Phone}}{{if $.O.Customer.Channel}} ({{$.O.Customer.Channel}}){{end}}{{end}} · booked on {{$.O.Created}} · {{$.O.Invoice}}{{if $.O.Paid}} paid {{$.O.PaidAt}}{{else}} unpaid{{end}}</p>
+{{if and (ne $.O.Status "delivered") (ne $.O.Status "cancelled")}}<form class="row" method="post" action="/orders/{{$.O.ID}}/status">
+{{range steps}}<button class="btn btn-primary" name="to" value="{{.}}" {{if ne . $.O.Next}}disabled{{end}}>{{label .}}</button>{{end}}
+<button class="btn btn-outline" name="to" value="cancelled" onclick="return confirm('Cancel booking {{$.O.ID}}? The time becomes free.')">Cancel booking</button></form>{{end}}
+{{if $.O.BookAt}}<form class="row mt-2" method="post" action="/orders/{{$.O.ID}}/book"><span class="muted">Booked for</span><input type="datetime-local" class="input" name="at" value="{{$.O.BookInput}}"><button class="btn btn-outline">Change time</button></form>{{end}}
+{{if $.O.Receipt}}<p class="muted mt-2">Receipt: <a href="/orders/{{$.O.ID}}/receipt.png" target="_blank">view</a> - <a href="/orders/{{$.O.ID}}/receipt.png?download=1">download</a></p>{{end}}
+<form class="row mt-2" method="post" action="/orders/{{$.O.ID}}/reply"><input type="text" class="input" name="text" placeholder="Reply to {{$.O.Customer.Name}}"><button class="btn btn-outline">Send</button></form>
+</div></details></div>{{end}}
 
 {{define "chats"}}{{template "head" .}}
 <h1>Chats</h1>
 {{if .Support}}<h2>Needs support</h2><p class="muted">Customers to follow up. Set when the shop hands a message to you, or by you on the Users page.</p>
-<div class="card"><table class="log">{{range .Support}}<tr><td><span class="pill">Needs support</span></td><td><strong>{{or .Name .Username .Key}}</strong> <span class="muted">{{.ProviderLabel}}{{with .Phone}} · {{.}}{{end}}{{with .Email}} · {{.}}{{end}}</span></td><td class="muted">{{.LastSeen}}</td>
-<td><form method="post" action="/users/{{.CustomerID}}/resolved" style="display:inline"><input type="hidden" name="back" value="chats"><button class="ghost">Resolved</button></form></td></tr>{{end}}</table></div>{{end}}
+<div class="card card-border bg-base-100 block p-4 md:p-5 mb-3.5"><table class="log table tcards">{{range .Support}}<tr><td class="full"><span class="badge badge-ghost h-auto min-h-6">Needs support</span></td><td class="full"><strong>{{or .Name .Username .Key}}</strong> <span class="muted">{{.ProviderLabel}}{{with .Phone}} · {{.}}{{end}}{{with .Email}} · {{.}}{{end}}</span></td><td class="muted" data-label="Last seen">{{.LastSeen}}</td>
+<td class="full"><form method="post" action="/users/{{.CustomerID}}/resolved" style="display:inline"><input type="hidden" name="back" value="chats"><button class="btn btn-outline">Resolved</button></form></td></tr>{{end}}</table></div>{{end}}
 <h2>Waiting for you</h2><p class="muted">Messages the shop was not sure about. Reply by hand.</p>
-{{range .Handoffs}}<form class="card" method="post" action="/handoffs/{{.ID}}">
+{{range .Handoffs}}<form class="card card-border bg-base-100 block p-4 md:p-5 mb-3.5" method="post" action="/handoffs/{{.ID}}">
 <div class="row"><strong>{{.Phone}}</strong><span class="muted">{{.TS}} - {{.Reason}}</span></div>
-<p>{{.Text}}</p><div class="row"><input type="text" name="text" placeholder="Your reply" style="flex:1"><button>Send and close</button><button class="ghost" name="text" value="">Close</button></div></form>
-{{else}}<div class="card muted">Nothing waiting.</div>{{end}}
+<p>{{.Text}}</p><div class="row"><input type="text" class="input" name="text" placeholder="Your reply"><button class="btn btn-primary">Send and close</button><button class="btn btn-outline" name="text" value="">Close</button></div></form>
+{{else}}<div class="card card-border bg-base-100 block p-4 md:p-5 mb-3.5 muted">Nothing waiting.</div>{{end}}
 <h2>Recent messages</h2>
-<div class="card"><table class="log"><tr><th>Time</th><th>Customer</th><th></th><th>Message</th></tr>
-{{range .Log}}<tr><td class="muted">{{.TS}}</td><td>{{.Phone}}</td><td class="muted">{{.Direction}}</td><td>{{.Text}}</td></tr>{{end}}</table></div>
+<div class="card card-border bg-base-100 block p-4 md:p-5 mb-3.5"><table class="log table tcards"><tr><th>Time</th><th>Customer</th><th></th><th>Message</th></tr>
+{{range .Log}}<tr><td class="muted" data-label="{{.Direction}}">{{.TS}}</td><td data-label="Customer">{{.Phone}}</td><td class="muted max-md:!hidden">{{.Direction}}</td><td class="full">{{.Text}}</td></tr>{{end}}</table></div>
 {{template "foot" .}}{{end}}
 
 {{define "faq"}}{{template "head" .}}
 <h1>FAQ</h1>
 <p class="muted">Questions the shop answers by itself, from the FAQ sheet of your products file. Keywords help it match other ways of asking. Changes are written to the file and used at once.</p>
-{{range .FAQs}}{{if eq .ID $.Edit}}<form class="card" method="post" action="/faq/{{.ID}}">
-<label>Question</label><input type="text" name="question" value="{{.Question}}" required>
-<label>Answer</label><textarea name="answer" rows="3" required>{{.Answer}}</textarea>
-<label>Keywords</label><input type="text" name="keywords" value="{{.Keywords}}">
-<div class="row"><button>Save</button><a href="/faq">Cancel</a></div></form>
-{{else}}<div class="card"><div class="row"><strong>{{.Question}}</strong><span class="muted">{{.Keywords}}</span></div><p>{{.Answer}}</p>
-<div class="row"><form method="get" action="/faq"><input type="hidden" name="edit" value="{{.ID}}"><button class="ghost">Edit</button></form><form method="post" action="/faq/{{.ID}}/delete" onsubmit="return confirm('Delete this question?')"><button class="ghost">Delete</button></form></div></div>{{end}}
-{{else}}<div class="card muted">No questions yet.</div>{{end}}
-<form class="card" method="post" action="/faq"><p><strong>Add a question</strong></p>
-<label>Question</label><input type="text" name="question" placeholder="Do you deliver on Sundays?" required>
-<label>Answer</label><textarea name="answer" rows="3" required></textarea>
-<label>Keywords</label><input type="text" name="keywords" placeholder="sunday, weekend, delivery">
-<p><button>Add</button></p></form>
+{{range .FAQs}}{{if eq .ID $.Edit}}<form class="card card-border bg-base-100 block p-4 md:p-5 mb-3.5" method="post" action="/faq/{{.ID}}">
+<label>Question</label><input type="text" class="input" name="question" value="{{.Question}}" required>
+<label>Answer</label><textarea class="textarea" name="answer" rows="3" required>{{.Answer}}</textarea>
+<label>Keywords</label><input type="text" class="input" name="keywords" value="{{.Keywords}}">
+<div class="row"><button class="btn btn-primary">Save</button><a href="/faq">Cancel</a></div></form>
+{{else}}<div class="card card-border bg-base-100 block p-4 md:p-5 mb-3.5"><div class="row"><strong>{{.Question}}</strong><span class="muted">{{.Keywords}}</span></div><p>{{.Answer}}</p>
+<div class="row"><form method="get" action="/faq"><input type="hidden" name="edit" value="{{.ID}}"><button class="btn btn-outline">Edit</button></form><form method="post" action="/faq/{{.ID}}/delete" onsubmit="return confirm('Delete this question?')"><button class="btn btn-outline">Delete</button></form></div></div>{{end}}
+{{else}}<div class="card card-border bg-base-100 block p-4 md:p-5 mb-3.5 muted">No questions yet.</div>{{end}}
+<form class="card card-border bg-base-100 block p-4 md:p-5 mb-3.5" method="post" action="/faq"><p><strong>Add a question</strong></p>
+<label>Question</label><input type="text" class="input" name="question" placeholder="Do you deliver on Sundays?" required>
+<label>Answer</label><textarea class="textarea" name="answer" rows="3" required></textarea>
+<label>Keywords</label><input type="text" class="input" name="keywords" placeholder="sunday, weekend, delivery">
+<p><button class="btn btn-primary">Add</button></p></form>
 {{template "foot" .}}{{end}}
 
 {{define "users"}}{{template "head" .}}
 <h1>Users</h1>
 <p class="muted">Every customer on every channel. Ban: the shop stops replying to them on every channel (past orders stay). Needs support: they go to the top of the Chats page; set by you, or by the shop when it hands a message to you. Phone and email typed on the public web link are not verified.</p>
-<form class="card row" method="get" action="/users">
-<select name="provider"><option value="">All providers</option>{{range .Providers}}<option value="{{.}}"{{if eq . $.FProvider}} selected{{end}}>{{index $.ProviderLabels .}}</option>{{end}}</select>
-<select name="status"><option value="">Any status</option>{{range $v := (list "active" "banned" "support")}}<option value="{{$v}}"{{if eq $v $.FStatus}} selected{{end}}>{{if eq $v "active"}}Active{{else if eq $v "banned"}}Banned{{else}}Needs support{{end}}</option>{{end}}</select>
-<input type="search" name="q" value="{{.FQ}}" placeholder="Search name, phone or email"><button>Filter</button>{{if or .FProvider .FStatus .FQ}} <a href="/users">Clear</a>{{end}}</form>
-<div class="card" style="overflow-x:auto"><table class="log"><tr><th>Name / username</th><th>Phone</th><th>Email</th><th>Provider</th><th>Password</th><th>First seen</th><th>Last seen</th><th>Orders</th><th>Status</th><th></th></tr>
-{{range .Users}}<tr><td>{{.Name}}{{if .Username}} <span class="muted">({{.Username}})</span>{{end}}</td><td>{{.Phone}}</td><td>{{.Email}}</td>
-<td>{{.ProviderLabel}}{{if eq .Provider "webpub"}} <span class="muted">(web, not verified)</span>{{end}}</td><td class="muted">{{if .PasswordSet}}set{{else}}none{{end}}</td>
-<td class="muted">{{.FirstSeen}}</td><td class="muted">{{.LastSeen}}</td><td>{{.Orders}}</td>
-<td>{{if .Blocked}}<span class="pill">Banned</span>{{else if .Support}}<span class="pill">Needs support</span>{{else}}Active{{end}}</td>
-<td style="white-space:nowrap">{{if .CustomerID}}{{if .Blocked}}<form method="post" action="/users/{{.CustomerID}}/unblock" style="display:inline"><button class="ghost">Unban</button></form>{{else}}<form method="post" action="/users/{{.CustomerID}}/block" style="display:inline"><button class="ghost">Ban</button></form>{{end}}
-{{if .Support}}<form method="post" action="/users/{{.CustomerID}}/resolved" style="display:inline"><button class="ghost">Resolved</button></form>{{else}}<form method="post" action="/users/{{.CustomerID}}/support" style="display:inline"><button class="ghost">Mark needs support</button></form>{{end}}{{end}}
-{{if .WebUserID}}<form method="post" action="/users/web/{{.WebUserID}}/delete" style="display:inline" onsubmit="return confirm('Delete this test login and its web chat messages?')"><button class="ghost">Delete</button></form>{{end}}</td></tr>
+<form class="card card-border bg-base-100 block p-4 md:p-5 mb-3.5 row" method="get" action="/users">
+<select class="select" name="provider"><option value="">All providers</option>{{range .Providers}}<option value="{{.}}"{{if eq . $.FProvider}} selected{{end}}>{{index $.ProviderLabels .}}</option>{{end}}</select>
+<select class="select" name="status"><option value="">Any status</option>{{range $v := (list "active" "banned" "support")}}<option value="{{$v}}"{{if eq $v $.FStatus}} selected{{end}}>{{if eq $v "active"}}Active{{else if eq $v "banned"}}Banned{{else}}Needs support{{end}}</option>{{end}}</select>
+<input type="search" class="input" name="q" value="{{.FQ}}" placeholder="Search name, phone or email"><button class="btn btn-primary">Filter</button>{{if or .FProvider .FStatus .FQ}} <a href="/users">Clear</a>{{end}}</form>
+<div class="card card-border bg-base-100 block p-4 md:p-5 mb-3.5 md:overflow-x-auto"><table class="log table tcards"><tr><th>Name / username</th><th>Phone</th><th>Email</th><th>Provider</th><th>Password</th><th>First seen</th><th>Last seen</th><th>Orders</th><th>Status</th><th></th></tr>
+{{range .Users}}<tr><td class="full"><strong>{{.Name}}</strong>{{if .Username}} <span class="muted">({{.Username}})</span>{{end}}</td><td data-label="Phone">{{.Phone}}</td><td data-label="Email">{{.Email}}</td>
+<td data-label="Provider">{{.ProviderLabel}}{{if eq .Provider "webpub"}} <span class="muted">(web, not verified)</span>{{end}}</td><td class="muted" data-label="Password">{{if .PasswordSet}}set{{else}}none{{end}}</td>
+<td class="muted" data-label="First seen">{{.FirstSeen}}</td><td class="muted" data-label="Last seen">{{.LastSeen}}</td><td data-label="Orders">{{.Orders}}</td>
+<td data-label="Status">{{if .Blocked}}<span class="badge badge-ghost h-auto min-h-6">Banned</span>{{else if .Support}}<span class="badge badge-ghost h-auto min-h-6">Needs support</span>{{else}}Active{{end}}</td>
+<td class="full md:whitespace-nowrap"><div class="flex flex-wrap gap-2">{{if .CustomerID}}{{if .Blocked}}<form method="post" action="/users/{{.CustomerID}}/unblock" style="display:inline"><button class="btn btn-outline">Unban</button></form>{{else}}<form method="post" action="/users/{{.CustomerID}}/block" style="display:inline"><button class="btn btn-outline">Ban</button></form>{{end}}
+{{if .Support}}<form method="post" action="/users/{{.CustomerID}}/resolved" style="display:inline"><button class="btn btn-outline">Resolved</button></form>{{else}}<form method="post" action="/users/{{.CustomerID}}/support" style="display:inline"><button class="btn btn-outline">Mark needs support</button></form>{{end}}{{end}}
+{{if .WebUserID}}<form method="post" action="/users/web/{{.WebUserID}}/delete" style="display:inline" onsubmit="return confirm('Delete this test login and its web chat messages?')"><button class="btn btn-outline">Delete</button></form>{{end}}</div></td></tr>
 {{else}}<tr><td colspan="10" class="muted">{{if .Total}}No customer matches.{{else}}No customers yet.{{end}}</td></tr>{{end}}</table></div>
-<form class="card" method="post" action="/users/web"><p><strong>Add a test customer</strong> <span class="muted">(or just log in at <a href="/webchat">/webchat</a> with a new email or phone: that creates one)</span></p>
-<div class="row"><input type="text" name="username" placeholder="email or phone" required autocomplete="off"><input type="password" name="password" placeholder="password" required autocomplete="new-password"><input type="text" name="display_name" placeholder="display name (optional)"><button>Add</button></div>
+<form class="card card-border bg-base-100 block p-4 md:p-5 mb-3.5" method="post" action="/users/web"><p><strong>Add a test customer</strong> <span class="muted">(or just log in at <a href="/webchat">/webchat</a> with a new email or phone: that creates one)</span></p>
+<div class="row"><input type="text" class="input" name="username" placeholder="email or phone" required autocomplete="off"><input type="password" class="input" name="password" placeholder="password" required autocomplete="new-password"><input type="text" class="input" name="display_name" placeholder="display name (optional)"><button class="btn btn-primary">Add</button></div>
 <p class="muted">For testing only: use made-up emails or numbers and passwords.</p></form>
 {{template "foot" .}}{{end}}
 
@@ -601,21 +640,21 @@ start();
 
 {{define "updates"}}{{template "head" .}}
 <h1>Updates</h1>
-<div class="card" id="upd"><p class="muted" id="upd-none">This version of the app cannot show updates here yet. <a href="https://downloads.deemwar.com/ownshopai/android/ownshop.apk">Download the new app</a> and open the file to install it over this one; your shop stays as it is.</p>
+<div class="card card-border bg-base-100 block p-4 md:p-5 mb-3.5" id="upd"><p class="muted" id="upd-none">This version of the app cannot show updates here yet. <a href="https://downloads.deemwar.com/ownshopai/android/ownshop.apk">Download the new app</a> and open the file to install it over this one; your shop stays as it is.</p>
 <div id="upd-app" hidden>
 <p>App <b id="u-app"></b> · engine <b id="u-eng"></b></p>
 <p class="muted" id="u-checked"></p>
 <p id="u-busy" hidden></p>
-<p class="warn" id="u-err" hidden></p>
+<p class="warn alert alert-warning alert-soft" id="u-err" hidden></p>
 <div id="u-new-eng" hidden><p><b>A new version is ready: <span id="u-eng-v"></span>.</b></p><p class="muted" id="u-eng-notes"></p>
 <p class="muted">Updating keeps your shop, products, orders and chats. The shop pauses for a few seconds and comes back by itself.</p>
-<div class="row"><button type="button" id="u-now">Update now</button></div></div>
+<div class="row"><button type="button" class="btn btn-primary" id="u-now">Update now</button></div></div>
 <div id="u-new-app" hidden><p><b>A new app is ready: <span id="u-app-v"></span>.</b></p><p class="muted" id="u-app-notes"></p>
 <p class="muted">Download it and open the file to install it over this one; your shop stays as it is.</p>
-<div class="row"><button type="button" id="u-dl">Download new app</button></div></div>
+<div class="row"><button type="button" class="btn btn-primary" id="u-dl">Download new app</button></div></div>
 <p class="muted" id="u-uptodate" hidden>You have the newest version.</p>
 <p id="u-result" hidden></p>
-<div class="row"><button type="button" class="ghost" id="u-check">Check for updates</button></div>
+<div class="row"><button type="button" class="btn btn-outline" id="u-check">Check for updates</button></div>
 </div></div>
 <script>(function(){if(!window.OwnShopApp||!OwnShopApp.updateInfo)return;
 document.getElementById('upd-none').hidden=true;document.getElementById('upd-app').hidden=false;
@@ -630,7 +669,7 @@ var e=u.engine,a=u.app;$('u-new-eng').hidden=!e;$('u-new-app').hidden=!a;
 if(e){$('u-eng-v').textContent=e.version;$('u-eng-notes').textContent=e.notes?'What is new: '+e.notes:''}
 if(a){$('u-app-v').textContent=a.version;$('u-app-notes').textContent=a.notes?'What is new: '+a.notes:''}
 $('u-uptodate').hidden=!!(e||a||!u.checked||u.error);
-$('u-result').hidden=!u.result;$('u-result').className=u.result_ok?'':'warn';
+$('u-result').hidden=!u.result;$('u-result').className=u.result_ok?'':'warn alert alert-warning alert-soft';
 $('u-result').textContent=u.result?'Last update ('+when(u.result_at)+'): '+u.result:'';
 $('u-now').disabled=$('u-check').disabled=!!busy}
 $('u-check').onclick=function(){OwnShopApp.checkUpdates();setTimeout(show,100)};

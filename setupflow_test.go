@@ -20,15 +20,15 @@ func TestServicesSetupSkipsProducts(t *testing.T) {
 		t.Fatalf("/setup/2 for services: %q", loc)
 	}
 	b := get("/setup/type?picked=1").Body.String()
-	if !strings.Contains(b, `<span>1. Shop</span>`) && !strings.Contains(b, `<span >1. Shop</span>`) {
+	if !strings.Contains(b, `<li class="step step-neutral">Shop</li>`) {
 		t.Fatalf("steps: %s", b[strings.Index(b, `class="steps"`):strings.Index(b, `class="steps"`)+300])
 	}
-	for _, want := range []string{`<span class="on">2. Services</span>`, "3. Payment", "4. Chat channels"} {
+	for _, want := range []string{`<li class="step step-neutral" aria-current="step">Services</li>`, `<li class="step">Payment</li>`, ">Where customers find you<", `<li class="step">Chat channels</li>`} {
 		if !strings.Contains(b, want) {
 			t.Fatalf("booking step lacks %q", want)
 		}
 	}
-	if b := get("/setup/3").Body.String(); !strings.Contains(b, `<a href="/setup/type?picked=1">2. Services</a>`) || strings.Contains(b, "Products</span>") {
+	if b := get("/setup/3").Body.String(); !strings.Contains(b, `<a href="/setup/type?picked=1">Services</a>`) || strings.Contains(b, ">Products</li>") {
 		t.Fatal("payment step: 2. Services should link back")
 	}
 	// Setup completes with no products upload.
@@ -37,8 +37,8 @@ func TestServicesSetupSkipsProducts(t *testing.T) {
 	if !app.setupDone() || get("/").Header().Get("Location") != "/orders" {
 		t.Fatal("setup not done without an upload")
 	}
-	if !strings.Contains(get("/orders").Body.String(), `<a href="/products" >Services</a>`) {
-		t.Fatal("nav should say Services")
+	if o := get("/orders").Body.String(); !strings.Contains(o, `<a href="/products">Services</a>`) || !strings.Contains(o, `>Bookings</a>`) || !strings.Contains(o, "<h1>Bookings</h1>") {
+		t.Fatal("a services shop says Services and Bookings")
 	}
 }
 
@@ -50,10 +50,10 @@ func TestStepLabelsAndPlurals(t *testing.T) {
 		return rr.Body.String()
 	}
 	app.S.Set("sells", "products")
-	if b := get("/setup/2"); !strings.Contains(b, "2. Products") || strings.Contains(b, "already set") {
+	if b := get("/setup/2"); !strings.Contains(b, "<li class=\"step step-neutral\" aria-current=\"step\">Products</li>") || strings.Contains(b, "already set") {
 		t.Fatal("products mode changed")
 	}
-	if !strings.Contains(get("/orders"), `<a href="/products" >Products</a>`) {
+	if o := get("/orders"); !strings.Contains(o, `<a href="/products">Products</a>`) || !strings.Contains(o, `>Orders</a>`) {
 		t.Fatal("nav for products")
 	}
 	eq(t, "1", plural(1, "service"), "1 service")
@@ -152,5 +152,59 @@ func TestCatalogShowsTwentyThenMore(t *testing.T) {
 	got := h.say(bad, "what products do you have")
 	if !strings.Contains(got, "\n20. ") || strings.Contains(got, "\n21. ") || !strings.Contains(got, "and 5 more, ask for an item by name.") {
 		t.Fatalf("catalog %q", got)
+	}
+}
+
+// "Where do customers find you?": the web page is on by default, and only the picked channels are set up.
+func TestSetupReachShowsOnlyPicked(t *testing.T) {
+	app, h := bookingApp(t)
+	app.S.Set("sells", "products")
+	get := func(p string) *httptest.ResponseRecorder {
+		rr := httptest.NewRecorder()
+		h.ServeHTTP(rr, httptest.NewRequest("GET", p, nil))
+		return rr
+	}
+	if loc := soPost(h, "/setup/3", url.Values{"pay_method": {"upi"}, "upi_id": {"shop@okicici"}}).Header().Get("Location"); loc != "/setup/reach" {
+		t.Fatalf("payment goes to %q, want /setup/reach", loc)
+	}
+	b := get("/setup/reach").Body.String()
+	for _, want := range []string{"Where do customers find you?", `name="reach" value="web" checked`, `name="reach" value="telegram" >`, `name="reach" value="whatsapp" >`} {
+		if !strings.Contains(b, want) {
+			t.Fatalf("reach step lacks %q", want)
+		}
+	}
+	all := get("/setup/4").Body.String() // nothing picked yet: every channel shows
+	if !strings.Contains(all, "Connect WhatsApp") || !strings.Contains(all, "@BotFather") {
+		t.Fatal("before a pick, step 4 shows every channel")
+	}
+	if loc := soPost(h, "/setup/reach", url.Values{}).Header().Get("Location"); !strings.HasPrefix(loc, "/setup/reach?msg=") {
+		t.Fatalf("no pick: %q", loc)
+	}
+	if loc := soPost(h, "/setup/reach", url.Values{"reach": {"telegram", "bogus"}}).Header().Get("Location"); loc != "/setup/4" {
+		t.Fatalf("pick goes to %q", loc)
+	}
+	eq(t, "reach", app.S.Get("reach"), "telegram")
+	b = get("/setup/4").Body.String()
+	if !strings.Contains(b, "@BotFather") || strings.Contains(b, "Connect WhatsApp") || strings.Contains(b, `id="website"`) {
+		t.Fatal("step 4 should set up Telegram only")
+	}
+	if s := get("/settings").Body.String(); !strings.Contains(s, "Connect WhatsApp") || !strings.Contains(s, "@BotFather") {
+		t.Fatal("Settings shows every channel")
+	}
+}
+
+func TestBookingGroups(t *testing.T) {
+	at := "2026-11-29 10:00"
+	for _, c := range []struct {
+		o    Order
+		want string
+	}{
+		{Order{Status: StPaid, BookAt: "2026-11-30 09:00"}, "upcoming"},
+		{Order{Status: StAwaiting, BookAt: ""}, "upcoming"},
+		{Order{Status: StPaid, BookAt: "2026-11-28 09:00"}, "past"},
+		{Order{Status: StDone, BookAt: "2026-11-30 09:00"}, "past"},
+		{Order{Status: StCancel, BookAt: "2026-11-30 09:00"}, "cancelled"},
+	} {
+		eq(t, c.o.BookAt+c.o.Status, bookingGroup(&c.o, at), c.want)
 	}
 }

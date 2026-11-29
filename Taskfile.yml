@@ -49,6 +49,11 @@ tasks:
     cmds:
       - VERSION={{.VERSION}} sh scripts/android-build.sh
 
+  css:
+    desc: rebuild web/style.css from css/app.css and web/pages.html with the Tailwind CSS standalone CLI and daisyUI (downloaded once, pinned, into third_party/css; no node); commit the result
+    cmds:
+      - sh scripts/build-css.sh
+
   check:
     desc: vet and test (plain build, then the voice build with whisper.cpp and libopus linked in)
     deps: [voice-deps]

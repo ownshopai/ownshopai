@@ -250,8 +250,8 @@ func TestCalendarRendersBlocks(t *testing.T) {
 	h.s.SetOverride("2026-11-20", [][2]int{{13 * 60, 15 * 60}})  // Friday special hours
 	page := getPage(t, srv.URL+"/calendar?week=2026-11-16")
 	for _, want := range []string{
-		`<span class="range">16 Nov – 22 Nov 2026</span>`,
-		`<a class="btn" href="/calendar">Today</a>`,
+		`<span class="calrange">16 Nov – 22 Nov 2026</span>`,
+		`href="/calendar">Today</a>`,
 		`<div class="dhead c6 sel today">`, // Friday is today, and the phone day
 		`<span class="tag">Special hours</span>`,
 		`<div class="it booked c7" style="grid-row:17 / span 4"><a class="who" href="/orders#order-1042">Asha</a>`, // 2 PM, an hour tall
