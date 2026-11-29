@@ -44,6 +44,11 @@ tasks:
       - mkdir -p third_party && rsync -a --delete --exclude .git "{{.WACLI_SRC}}/" third_party/wacli/
       - LLAMA_TAG={{.LLAMA_TAG}} WHISPER_VERSION={{.WHISPER_VERSION}} sh scripts/linux-arm64.sh
 
+  android:
+    desc: Android app (arm64) - dist/android/ownshop-<version>.apk and the engine dist/android/libownshop-<version>.so (needs the NDK, JDK 17/21, bundled/linux-arm64 from task linux-arm64); see docs/android.md
+    cmds:
+      - VERSION={{.VERSION}} sh scripts/android-build.sh
+
   check:
     desc: vet and test (plain build, then the voice build with whisper.cpp and libopus linked in)
     deps: [voice-deps]

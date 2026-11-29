@@ -1,0 +1,179 @@
+package com.deemwar.ownshop
+
+import android.Manifest
+import android.app.Activity
+import android.app.AlertDialog
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.net.Uri
+import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
+import android.os.PowerManager
+import android.provider.Settings
+import android.view.Gravity
+import android.webkit.ValueCallback
+import android.webkit.WebChromeClient
+import android.webkit.WebResourceRequest
+import android.webkit.WebView
+import android.webkit.WebViewClient
+import android.widget.FrameLayout
+import android.widget.TextView
+import android.widget.Toast
+import java.io.File
+
+// One screen: a status line until the shop answers, then the owner pages in a WebView. The pages come
+// from the engine on 127.0.0.1 with a per-run token, so forms, uploads and redirects work as in a browser.
+class MainActivity : Activity() {
+    private lateinit var status: TextView
+    private lateinit var web: WebView
+    private var loadedUrl: String? = null
+    private val ui = Handler(Looper.getMainLooper())
+    private var fileCb: ValueCallback<Array<Uri>>? = null
+    @Volatile private var updating = false
+
+    override fun onCreate(b: Bundle?) {
+        super.onCreate(b)
+        val root = FrameLayout(this)
+        web = WebView(this)
+        web.settings.javaScriptEnabled = true
+        web.settings.domStorageEnabled = true
+        web.settings.allowFileAccess = false
+        web.webViewClient = object : WebViewClient() {
+            override fun shouldOverrideUrlLoading(v: WebView, r: WebResourceRequest): Boolean {
+                if (r.url.host == "127.0.0.1") return false
+                startActivity(Intent(Intent.ACTION_VIEW, r.url)) // other sites open in the browser
+                return true
+            }
+        }
+        web.webChromeClient = object : WebChromeClient() {
+            override fun onShowFileChooser(v: WebView, cb: ValueCallback<Array<Uri>>, p: FileChooserParams): Boolean {
+                fileCb?.onReceiveValue(null)
+                fileCb = cb
+                return try {
+                    startActivityForResult(p.createIntent(), PICK); true
+                } catch (e: Exception) {
+                    fileCb = null; false
+                }
+            }
+        }
+        web.visibility = android.view.View.GONE
+        status = TextView(this)
+        status.gravity = Gravity.CENTER
+        status.textSize = 18f
+        status.setPadding(48, 48, 48, 48)
+        status.text = "Starting your shop…"
+        root.addView(web)
+        root.addView(status)
+        setContentView(root)
+        if (checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
+            requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), 1)
+        }
+        handleIntent(intent) // first: a test manifest must be in place before the shop reads it
+        ShopService.start(this)
+        poll()
+    }
+
+    override fun onNewIntent(i: Intent) {
+        super.onNewIntent(i)
+        handleIntent(i)
+    }
+
+    // Debug builds take test hooks: --es manifest <url> (where updates are read), --ez update true (check
+    // and install now, without asking).
+    private fun handleIntent(i: Intent?) {
+        if (BuildConfig.DEBUG) {
+            i?.getStringExtra("manifest")?.let { File(filesDir, "manifest-url").writeText(it) }
+            if (i?.getBooleanExtra("update", false) == true) {
+                checkUpdate(ask = false); return
+            }
+        }
+        checkUpdate(ask = true)
+    }
+
+    private fun poll() {
+        val s = State.read(this)
+        when (s.optString("phase")) {
+            "running" -> {
+                val url = s.optString("url")
+                if (url != loadedUrl) {
+                    loadedUrl = url
+                    web.loadUrl(url)
+                    web.visibility = android.view.View.VISIBLE
+                    status.visibility = android.view.View.GONE
+                    askBattery()
+                }
+            }
+            "model" -> {
+                val done = s.optLong("done")
+                val total = s.optLong("total")
+                status.text = if (s.has("error")) "Could not download the AI model: ${s.optString("error")}\nTrying again…"
+                else "Downloading the AI model (once)…\n${done shr 20} of ${total shr 20} MB"
+                showStatus()
+            }
+            "failed" -> { status.text = "Your shop could not start:\n${s.optString("error")}"; showStatus() }
+            "rolledback" -> { status.text = "The update did not start; going back…"; showStatus() }
+            else -> if (loadedUrl == null) status.text = "Starting your shop…"
+        }
+        ui.postDelayed({ poll() }, 700)
+    }
+
+    private fun showStatus() {
+        loadedUrl = null
+        web.visibility = android.view.View.GONE
+        status.visibility = android.view.View.VISIBLE
+    }
+
+    private fun checkUpdate(ask: Boolean) {
+        if (updating) return
+        Thread {
+            val e = try { Updater.available(this) } catch (x: Exception) { null } ?: return@Thread
+            ui.post {
+                if (!ask) install(e)
+                else AlertDialog.Builder(this)
+                    .setTitle("Update ready")
+                    .setMessage("OwnShop AI ${e.version} is ready. Your shop pauses for a few seconds while it updates.")
+                    .setPositiveButton("Update now") { _, _ -> install(e) }
+                    .setNegativeButton("Later", null)
+                    .show()
+            }
+        }.start()
+    }
+
+    private fun install(e: Net.Entry) {
+        if (updating) return
+        updating = true
+        Thread {
+            val r = Updater.update(this, e) { msg -> ui.post { status.text = msg; showStatus() } }
+            updating = false
+            ui.post { Toast.makeText(this, r.message, Toast.LENGTH_LONG).show() }
+        }.start()
+    }
+
+    private fun askBattery() {
+        val pm = getSystemService(PowerManager::class.java)
+        val asked = File(filesDir, "asked-battery")
+        if (pm.isIgnoringBatteryOptimizations(packageName) || asked.exists()) return
+        asked.writeText("1")
+        try {
+            startActivity(Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, Uri.parse("package:$packageName")))
+        } catch (_: Exception) {
+        }
+    }
+
+    @Deprecated("framework callback")
+    override fun onActivityResult(req: Int, res: Int, data: Intent?) {
+        super.onActivityResult(req, res, data)
+        if (req == PICK) {
+            fileCb?.onReceiveValue(WebChromeClient.FileChooserParams.parseResult(res, data))
+            fileCb = null
+        }
+    }
+
+    @Deprecated("framework callback")
+    override fun onBackPressed() {
+        if (web.visibility == android.view.View.VISIBLE && web.canGoBack()) web.goBack() else super.onBackPressed()
+    }
+
+    companion object { private const val PICK = 7 }
+}

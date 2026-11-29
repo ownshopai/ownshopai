@@ -1,0 +1,109 @@
+# OwnShop AI on Android (as built, 2026-11-29)
+
+One APK, distributed through our own F-Droid repo (fdroid.deemwar.com), not Google Play. The whole shop runs on
+the phone: owner pages, the AI model, WhatsApp (wacli), Telegram, web chat.
+
+## Shape
+
+| Part | What | Changes |
+|---|---|---|
+| Shell (`android/`, Kotlin, no libraries) | one Activity (WebView), a foreground service in its own process `:shop` with the "Shop open" notification, boot receiver, model download, engine updater | rarely |
+| Engine `libownshop.so` | this repo built with `-buildmode=c-shared` for android/arm64 (`engine_android.go`, JNI glue `engine_android.c`) | every release, without reinstalling |
+| Helpers `libllama-server.so`, `libwacli.so` | the static linux/arm64 builds from `task linux-arm64`, renamed so they ship as native libraries | with the APK |
+| Model `qwen35-0.8b-q4km.gguf` | downloaded on first run into `filesDir/models`, resumable (HTTP Range), sha256 checked | rarely |
+
+Build: `task android` (or `VERSION=... sh scripts/android-build.sh`). Makes `dist/android/ownshop-<version>.apk` and
+`dist/android/libownshop-<version>.so`. Needs Go, the NDK, JDK 17 or 21 (AGP 9.4 does not run on newer JDKs), Gradle
+(the wrapper is in `android/`) and `bundled/linux-arm64/`.
+
+### Go engine contract
+- `Engine.start(dataDir, helperDir, modelsDir)` returns `"ok <url>"` or `"error <message>"`. It never exits the process:
+  `openShop`/`Serve`/`Stop` in `shop.go` return errors (the desktop `startShop` still exits on them, as before).
+- `Engine.stop()` stops channels, llama-server, the relay, the page, and closes the database.
+- The owner page listens on `127.0.0.1:<random port>`; every request needs the per-run token (`?t=` once, then an
+  HttpOnly SameSite=Strict cookie, or the `X-Ownshop-Token` header). Other apps on the phone can reach loopback but
+  not the token. Loopback + token was simpler than a unix socket and needs no WebView interception, so POST forms,
+  uploads (the WebView file chooser is wired) and redirects work as in a browser.
+- The public web chat port is **off** on Android unless the setting `android_website` is `on` (no owner UI for it yet).
+- Helpers are run from `nativeLibraryDir` (`OWNSHOP_HELPER_DIR`, files named `lib<name>.so`), nothing is unpacked.
+  The APK uses `extractNativeLibs=true` / legacy packaging so the files exist on disk.
+
+### Updates without reinstalling
+The shell reads `https://downloads.deemwar.com/ownshopai/update.json`. Entry `android-arm64-engine` (`url`, `sha256`,
+optional own `version`, else the manifest's) is written by `scripts/update-manifest.sh` when
+`dist/android/libownshop-<version>.so` exists. Optional entry `android-arm64-model` overrides the model URL/sha.
+1. Newer than the running engine (and not a version that already failed here): ask the owner ("Update now").
+2. Download to `engine/download/`, verify sha256 (a mismatch is deleted and reported).
+3. Stop the `:shop` process, move `engine/current` to `engine/previous`, put the new one in `engine/current`, start.
+4. The service `System.load`s the chosen engine (the downloaded one only when newer than the APK's own).
+   If loading or `start` fails, or the process died while starting (marker file `engine/attempt`), it rolls back
+   (`current` to `bad`, `previous` to `current`, else the APK's engine) and restarts itself.
+
+A loaded library cannot be unloaded, which is why the shop has its own process: every swap is a fresh process.
+
+## Verified on the emulator (Android 15 / API 35, arm64, google_apis)
+- Engine loads from the APK; the WebView shows the owner pages (setup wizard) through the token URL.
+- llama-server runs from `nativeLibraryDir` (exec allowed): ~1.2 GB resident with the 0.8B Q4 model, warm-up 6-8 s.
+- Model first-run download, then a chat reply: web chat "do you have honey" -> model call `search_product(query=honey)`,
+  answer in ~2.4 s (emulator on an M-series Mac; a phone will be slower).
+- Resume: process killed mid download, next start sent `Range: bytes=125014528-` (= the .part size) and finished; sha ok.
+- Engine update from a URL: test1 (APK) -> test2 (downloaded) running, **`System.load` from `filesDir` works on API 35**.
+- Bad sha256: refused, nothing installed, still on test1.
+- Rollback: a broken engine (not an ELF) -> `UnsatisfiedLinkError` -> back on test2 in ~6 s; a crash while starting
+  (marker left behind) -> back on the APK's engine; the failed version is not offered again.
+- `go test ./...` green; desktop `startShop` behaviour unchanged (same steps, now via `openShop`).
+
+Not verified: wacli linking WhatsApp on Android (needs a real number), Telegram, 24 h stay-alive, battery, Android 10/14, a real phone.
+
+## Sizes (this build)
+| | |
+|---|---|
+| APK | 28.7 MB (compressed native libs) |
+| Installed native libs | 66 MB (engine 21 MB, llama-server 19 MB, wacli 26 MB) |
+| Engine update download | 21 MB (`libownshop.so`, stripped; compresses to ~9 MB if the host gzips) |
+| Model, first run | 533 MB (508 MiB) |
+| First run total download | ~562 MB; on disk ~600 MB plus the shop's data |
+
+## Findings
+- `System.load` of a downloaded `.so` from the app's own `filesDir` is allowed at targetSdk 35 (the linker namespace
+  permits `/data/user/0/<pkg>`). Only exec of downloaded files is forbidden, which this design avoids. The Termux-style
+  targetSdk 28 fallback was not needed.
+- Sticky restart after the service kills itself is delayed by the system (30 s, logged "Scheduling restart of crashed
+  service ... in 30000ms"). The updater restarts it at once when the app is open; at boot the 30 s wait applies.
+- The shop log file showed NUL bytes after the emulator was killed hard (no fsync); harmless, worth a look later.
+- Model quality, not Android: "buy 2 jars of the manuka one" added 1. Same model as desktop.
+- The Settings > Updates card (desktop updater) has no `android-arm64` entry, so it finds nothing on Android; the
+  shell owns updates there. Hiding the card on Android is a small follow-up.
+
+## Before release (owner actions, nothing was uploaded)
+1. Upload the model to `https://downloads.deemwar.com/ownshopai/models/qwen35-0.8b-q4km.gguf` (sha256
+   `bd258782e35f7f458f8aced1adc053e6e92e89bc735ba3be89d38a06121dc517`, the default baked into the shell), or add an `android-arm64-model` entry.
+2. Per release: upload `dist/android/libownshop-<version>.so` to `ownshopai/android/`, then `update.json` last.
+3. A signing key of its own for `com.deemwar.ownshop` (release builds use the debug key until one is configured),
+   then publish to fdroid.deemwar.com with a publish script like the existing apps'. Bump `versionCode` per APK.
+
+## Test list for the owner's phone (Motorola Edge 60 Fusion, Android 15) and Android 10 / 14 devices
+Install the APK (`adb install` or the F-Droid repo), then:
+1. First open: notification permission asked; "Downloading the AI model" with MB progress; turn wifi off halfway,
+   on again (or swipe the app away and open it): the download continues, not from zero.
+2. After the download: the setup wizard shows; finish it with the example products; battery exemption dialog appears once (allow it).
+3. Notification "Shop open" stays; Settings > Apps > OwnShop AI shows it running.
+4. Web chat test (Users > add test customer, open `/webchat` in the app): "hi", "do you have honey", "add 2 raw honey",
+   "slot 1", "yes". Note the reply times (target under 5 s on the Edge 60 Fusion).
+5. WhatsApp: Settings > Chat channels > link a number by QR (scan from a second phone). Send a message from a third
+   phone; the reply comes back. This is the first real test of wacli on Android.
+6. Telegram: add a bot token; message the bot.
+7. Screen off 1 h, then message on WhatsApp: reply arrives (Doze). Then 24 h: still replying; note battery % used.
+8. Reboot the phone without opening the app: within a minute the notification is back and WhatsApp replies.
+9. Update: publish a newer engine; open the app: "Update ready" -> Update now -> shop back within ~10 s on the new version
+   (Settings shows it). Data (products, orders, WhatsApp link) unchanged.
+10. Low memory: open the camera and a few big apps; check llama-server survives or the shop recovers (reply still comes).
+11. Android 10 (API 29, minSdk): steps 1-5 and 9 (`System.load` from filesDir and exec from nativeLibraryDir on the oldest
+    supported version). Android 14: steps 1-3, 7 and 8 (foreground service type `specialUse` rules started there).
+12. OEM killers (Motorola is mild; Xiaomi/Samsung are not): if replies stop with the screen off, note the phone and setting.
+
+## Go / no-go
+**Go** for the one-APK design: every piece the plan depended on works on Android 15 (engine as a loaded library,
+loopback+token owner pages in a WebView, helpers exec'd from the native library folder, model download, engine swap
+with sha check and rollback). The open risks are on real hardware, not in the design: wacli on Android, staying alive
+for 24 h with the screen off, and reply speed on a mid-range phone. Run the test list above before publishing.
