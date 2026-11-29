@@ -410,6 +410,11 @@ func (b *Bot) bookIntent(text string) *Product {
 
 // goFirst answers in Go what needs no model: a greeting, "what do you have", "book X", common questions.
 func (b *Bot) goFirst(c Customer, text string) (tool, calls string, outs []Out, ok bool) {
+	if rest, greeted := splitGreeting(text); greeted && rest == "" {
+		// A bare "hi" is a greeting even mid-order; it used to reach the model as empty text and
+		// end in a hand-off.
+		return "about_shop", "go:greeting", b.greet(), true
+	}
 	if o, _ := b.S.Cart(c.ID); o != nil && len(o.Items) > 0 {
 		// Mid-order: "slot 1", "2 more" and the like belong to the order flow and the model;
 		// only plain questions (how to pay, hours, thanks...) are answered here.
@@ -423,9 +428,6 @@ func (b *Bot) goFirst(c Customer, text string) (tool, calls string, outs []Out, 
 		return "", "", nil, false
 	}
 	rest, greeted := splitGreeting(text)
-	if greeted && rest == "" {
-		return "about_shop", "go:greeting", b.greet(), true
-	}
 	if p := b.bookIntent(rest); p != nil {
 		return "add_to_order", "go:book", b.add(c, p.Name, "1", rest), true
 	}

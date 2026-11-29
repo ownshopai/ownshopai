@@ -45,6 +45,13 @@ func TestGreeting(t *testing.T) {
 	}
 	p := newHarness(t)
 	eq(t, "products", p.say(bad, "hi"), "Hello, this is Test Shop.\nAsk for a product (for example: do you have honey) or about hours and delivery.")
+	// Mid-order a bare "hi" is still a greeting, not a hand-off (it reached the model as empty text).
+	m := newHarness(t)
+	has(t, "add", m.say(bad, "add 2 raw honey"), "Added 2 x Raw honey")
+	eq(t, "hi mid-order", m.say(bad, "hi"), "Hello, this is Test Shop.\nAsk for a product (for example: do you have honey) or about hours and delivery.")
+	if m.handoffs() != 0 {
+		t.Fatalf("hand-offs %d", m.handoffs())
+	}
 	// A greeting with a question is the question.
 	has(t, "hi + question", p.say(call("search_product", "query:"+e("honey")), "hi do you have honey"), "Raw honey")
 }
