@@ -13,8 +13,8 @@ android {
         applicationId = "com.deemwar.ownshop"
         minSdk = 29
         targetSdk = 35
-        versionCode = 1
-        versionName = "0.1.0"
+        versionCode = ((project.findProperty("appCode") as String?) ?: "1").toInt()
+        versionName = (project.findProperty("engineVersion") as String?) ?: "dev"
         ndk { abiFilters += "arm64-v8a" }
         // the engine version inside this APK (scripts/android-build.sh passes it)
         buildConfigField("String", "ENGINE_VERSION", "\"" + ((project.findProperty("engineVersion") as String?) ?: "dev") + "\"")

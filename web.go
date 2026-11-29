@@ -91,6 +91,7 @@ func (a *App) Routes() http.Handler {
 	})
 	m.HandleFunc("GET /sample.xlsx", a.sampleFile)
 	m.HandleFunc("GET /settings", a.settings)
+	m.HandleFunc("GET /updates", a.updatesPage)
 	m.HandleFunc("POST /settings", a.saveSettings)
 	m.HandleFunc("GET /payment-qr", a.serveSetting("qr_path"))
 	m.HandleFunc("GET /products", a.products)
@@ -156,6 +157,10 @@ func (a *App) page(w http.ResponseWriter, name string, data map[string]any) {
 		data["Steps"] = setupSteps(data["Sells"].(string))
 	}
 	data["Nav"] = append(nav, [2]string{"faq", "FAQ"}, [2]string{"chats", "Chats"}, [2]string{"users", "Users"}, [2]string{"settings", "Settings"})
+	data["Android"] = onAndroid()
+	if onAndroid() {
+		data["Nav"] = append(data["Nav"].([][2]string), [2]string{"updates", "Updates"})
+	}
 	var b bytes.Buffer
 	if err := pages.ExecuteTemplate(&b, name, data); err != nil {
 		http.Error(w, a.hideDir(err.Error()), 500)
@@ -836,4 +841,16 @@ func (a *App) haveText() string {
 		return ""
 	}
 	return plural(len(ps), "product")
+}
+
+// onAndroid is true inside the Android app, which installs updates itself (engine and APK): Settings then
+// points at the Updates page, which talks to the app (window.OwnShopApp) instead of the desktop updater.
+func onAndroid() bool { return os.Getenv("OWNSHOP_EMBEDDED") == "1" }
+
+func (a *App) updatesPage(w http.ResponseWriter, r *http.Request) {
+	if !onAndroid() {
+		http.Redirect(w, r, "/settings#updates", http.StatusSeeOther)
+		return
+	}
+	a.page(w, "updates", nil)
 }

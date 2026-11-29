@@ -288,6 +288,7 @@ function sel(){var a=document.createElement('textarea');a.value=t;document.body.
 if(window.OwnShopApp&&OwnShopApp.shareText){s.hidden=false;s.onclick=function(){OwnShopApp.shareText('OwnShop AI log',p.textContent)}}
 document.getElementById('diag-reload').onclick=load;load()})();</script>
 <h2 id="updates">Updates</h2>
+{{if .Android}}<div class="card"><p>You have OwnShop AI version <b>{{.Upd.Version}}</b>. <a href="/updates">Check for updates</a></p></div>{{else}}
 <div class="card"><p>You have OwnShop AI version <b>{{.Upd.Version}}</b>.</p>
 {{if eq .Upd.State "checking"}}<p class="muted">Looking for a new version...</p>
 {{else if eq .Upd.State "downloading"}}<p>Downloading the new version{{if ge .Upd.Percent 0}}: {{.Upd.Percent}}%{{end}}. Please keep this window open and the computer on.</p>
@@ -298,7 +299,7 @@ document.getElementById('diag-reload').onclick=load;load()})();</script>
 <p class="muted">Updating keeps your shop, products, orders and chats. OwnShop AI closes for about a minute and opens again by itself. The download is large (about 700 MB). On a Mac it opens the download for you to drag into Applications.</p>
 <form class="row" method="post" action="/update/install"><button>Update now</button></form>
 {{else if .Upd.Latest}}<p class="muted">You have the newest version.</p>{{end}}
-<form class="row" method="post" action="/update/check"><button class="ghost">Check for updates</button></form>{{end}}</div>
+<form class="row" method="post" action="/update/check"><button class="ghost">Check for updates</button></form>{{end}}</div>{{end}}
 <h2 id="start-over">Start over</h2>
 <div class="card"><p class="muted">Done testing? A backup of your data is saved first in the backups folder, so nothing is lost for good.</p>
 <div class="row"><a class="btn" href="/start-over/clear">Clear test data</a><a class="btn" href="/start-over/reset">Delete this shop and start a new one</a></div></div>
@@ -595,3 +596,43 @@ if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js');
 start();
 </script>
 </main></body></html>{{end}}
+
+{{define "updates"}}{{template "head" .}}
+<h1>Updates</h1>
+<div class="card" id="upd"><p class="muted" id="upd-none">This version of the app cannot show updates here yet. <a href="https://downloads.deemwar.com/ownshopai/android/ownshop.apk">Download the new app</a> and open the file to install it over this one; your shop stays as it is.</p>
+<div id="upd-app" hidden>
+<p>App <b id="u-app"></b> · engine <b id="u-eng"></b></p>
+<p class="muted" id="u-checked"></p>
+<p id="u-busy" hidden></p>
+<p class="warn" id="u-err" hidden></p>
+<div id="u-new-eng" hidden><p><b>A new version is ready: <span id="u-eng-v"></span>.</b></p><p class="muted" id="u-eng-notes"></p>
+<p class="muted">Updating keeps your shop, products, orders and chats. The shop pauses for a few seconds and comes back by itself.</p>
+<div class="row"><button type="button" id="u-now">Update now</button></div></div>
+<div id="u-new-app" hidden><p><b>A new app is ready: <span id="u-app-v"></span>.</b></p><p class="muted" id="u-app-notes"></p>
+<p class="muted">Download it and open the file to install it over this one; your shop stays as it is.</p>
+<div class="row"><button type="button" id="u-dl">Download new app</button></div></div>
+<p class="muted" id="u-uptodate" hidden>You have the newest version.</p>
+<p id="u-result" hidden></p>
+<div class="row"><button type="button" class="ghost" id="u-check">Check for updates</button></div>
+</div></div>
+<script>(function(){if(!window.OwnShopApp||!OwnShopApp.updateInfo)return;
+document.getElementById('upd-none').hidden=true;document.getElementById('upd-app').hidden=false;
+function $(i){return document.getElementById(i)}
+function when(ms){if(!ms)return 'never';var d=new Date(ms);return d.toLocaleString()}
+function show(){var u;try{u=JSON.parse(OwnShopApp.updateInfo())}catch(e){return}
+$('u-app').textContent=u.app_version;$('u-eng').textContent=u.engine_version;
+$('u-checked').textContent='Last checked: '+when(u.checked)+'. The app also checks when it opens and every 6 hours.';
+var busy=u.busy||(u.checking?'Checking for updates…':'');$('u-busy').hidden=!busy;$('u-busy').textContent=busy;
+$('u-err').hidden=!u.error;$('u-err').textContent=u.error?'Could not check: '+u.error:'';
+var e=u.engine,a=u.app;$('u-new-eng').hidden=!e;$('u-new-app').hidden=!a;
+if(e){$('u-eng-v').textContent=e.version;$('u-eng-notes').textContent=e.notes?'What is new: '+e.notes:''}
+if(a){$('u-app-v').textContent=a.version;$('u-app-notes').textContent=a.notes?'What is new: '+a.notes:''}
+$('u-uptodate').hidden=!!(e||a||!u.checked||u.error);
+$('u-result').hidden=!u.result;$('u-result').className=u.result_ok?'':'warn';
+$('u-result').textContent=u.result?'Last update ('+when(u.result_at)+'): '+u.result:'';
+$('u-now').disabled=$('u-check').disabled=!!busy}
+$('u-check').onclick=function(){OwnShopApp.checkUpdates();setTimeout(show,100)};
+$('u-now').onclick=function(){OwnShopApp.updateNow()};
+$('u-dl').onclick=function(){OwnShopApp.downloadApp()};
+show();setInterval(show,1000)})();</script>
+{{template "foot" .}}{{end}}

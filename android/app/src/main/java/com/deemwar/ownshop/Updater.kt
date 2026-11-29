@@ -21,7 +21,10 @@ object Updater {
         val wl = c.getSystemService(android.os.PowerManager::class.java).newWakeLock(android.os.PowerManager.PARTIAL_WAKE_LOCK, "ownshop:update")
         wl.acquire(10 * 60 * 1000L)
         try {
-            return run(c, e, progress)
+            val r = run(c, e, progress)
+            Updates.put(c, "result" to r.message, "result_ok" to r.ok, "result_at" to System.currentTimeMillis())
+            if (r.ok) Updates.put(c, "engine" to null)
+            return r
         } finally {
             if (wl.isHeld) wl.release()
         }

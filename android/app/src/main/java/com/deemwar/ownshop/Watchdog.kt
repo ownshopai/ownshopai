@@ -58,6 +58,7 @@ class WatchdogReceiver : BroadcastReceiver() {
                     Log.w("ownshop", "watchdog: the shop did not answer ($st); starting it")
                     Watchdog.startShop(c)
                 }
+                try { Updates.backgroundCheck(c) } catch (e: Exception) { Log.w("ownshop", "update check: $e") }
             } finally {
                 done.finish()
             }

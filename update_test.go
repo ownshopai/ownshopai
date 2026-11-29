@@ -184,3 +184,23 @@ func TestSettingsShowsUpdatesCard(t *testing.T) {
 		t.Fatalf("%d %s", rec.Code, body)
 	}
 }
+
+func TestAndroidUpdatesPage(t *testing.T) {
+	_, h := startOverApp(t)
+	get := func(p string) *httptest.ResponseRecorder {
+		rec := httptest.NewRecorder()
+		h.ServeHTTP(rec, httptest.NewRequest("GET", p, nil))
+		return rec
+	}
+	if rec := get("/updates"); rec.Code != http.StatusSeeOther {
+		t.Fatalf("desktop: %d", rec.Code)
+	}
+	t.Setenv("OWNSHOP_EMBEDDED", "1")
+	rec := get("/updates")
+	if rec.Code != 200 || !strings.Contains(rec.Body.String(), "OwnShopApp.updateInfo") || !strings.Contains(rec.Body.String(), `href="/updates"`) {
+		t.Fatalf("%d %s", rec.Code, rec.Body.String())
+	}
+	if s := get("/settings").Body.String(); strings.Contains(s, "/update/check") || !strings.Contains(s, "/updates") {
+		t.Fatal("settings on Android should link to /updates, not the desktop updater")
+	}
+}

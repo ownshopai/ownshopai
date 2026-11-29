@@ -14,6 +14,8 @@ NDK=${ANDROID_NDK_HOME:-$(ls -d "$SDK"/ndk/* | sort | tail -1)}
 CC=$(ls -d "$NDK"/toolchains/llvm/prebuilt/*/bin/aarch64-linux-android29-clang | head -1)
 HELPERS=${HELPERS:-$ROOT/bundled/linux-arm64}
 FILEV=$(printf %s "$VERSION" | tr '+' '-') # file names without "+" (URLs)
+# the APK's versionCode: minutes since 2026-01-01 UTC, so every build is newer than the last (the Updates screen compares it)
+CODE=${APP_CODE:-$(( ($(date -u +%s) - 1767225600) / 60 ))}
 OUT=$ROOT/dist/android
 JNI=$ROOT/android/app/src/main/jniLibs/arm64-v8a
 mkdir -p "$OUT" "$JNI"
@@ -33,7 +35,8 @@ if [ -z "${JAVA_HOME:-}" ]; then
   export JAVA_HOME
 fi
 echo "sdk.dir=$SDK" > android/local.properties
-(cd android && ./gradlew -q ${GRADLE_TASK:-assembleDebug} -PengineVersion="$VERSION")
+(cd android && ./gradlew -q ${GRADLE_TASK:-assembleDebug} -PengineVersion="$VERSION" -PappCode="$CODE")
 APK=$(ls -t android/app/build/outputs/apk/*/*.apk | head -1)
 cp "$APK" "$OUT/ownshop-$FILEV.apk"
+echo "$CODE" > "$OUT/ownshop-$FILEV.code"
 ls -l "$OUT/ownshop-$FILEV.apk" "$OUT/libownshop-$FILEV.so"

@@ -31,6 +31,8 @@ class MainActivity : Activity() {
     private val ui = Handler(Looper.getMainLooper())
     private var fileCb: ValueCallback<Array<Uri>>? = null
     @Volatile private var updating = false
+    @Volatile private var busyMsg: String? = null
+    private var openPath: String? = null // a page to open instead of the start page (a notification, after an update)
 
     override fun onCreate(b: Bundle?) {
         super.onCreate(b)
@@ -84,6 +86,7 @@ class MainActivity : Activity() {
     // Debug builds take test hooks: --es manifest <url> (where updates are read), --ez update true (check
     // and install now, without asking).
     private fun handleIntent(i: Intent?) {
+        i?.getStringExtra("open")?.takeIf { it.startsWith("/") }?.let { openPath = it; loadedUrl = null }
         if (BuildConfig.DEBUG) {
             i?.getStringExtra("manifest")?.let { File(filesDir, "manifest-url").writeText(it) }
             if (i?.getBooleanExtra("update", false) == true) {
@@ -100,7 +103,9 @@ class MainActivity : Activity() {
                 val url = s.optString("url")
                 if (url != loadedUrl) {
                     loadedUrl = url
-                    web.loadUrl(url)
+                    val p = openPath
+                    openPath = null
+                    web.loadUrl(if (p != null) url.replace("/?t=", "$p?t=") else url)
                     web.visibility = android.view.View.VISIBLE
                     status.visibility = android.view.View.GONE
                     askBattery()
@@ -129,7 +134,7 @@ class MainActivity : Activity() {
     private fun checkUpdate(ask: Boolean) {
         if (updating) return
         Thread {
-            val e = try { Updater.available(this) } catch (x: Exception) { null } ?: return@Thread
+            val e = try { Updates.check(this) } catch (x: Exception) { null } ?: return@Thread
             ui.post {
                 if (!ask) install(e)
                 else AlertDialog.Builder(this)
@@ -145,8 +150,10 @@ class MainActivity : Activity() {
     private fun install(e: Net.Entry) {
         if (updating) return
         updating = true
+        openPath = "/updates" // the page reloads on the new engine: land on the result
         Thread {
-            val r = Updater.update(this, e) { msg -> ui.post { status.text = msg; showStatus() } }
+            val r = Updater.update(this, e) { msg -> busyMsg = msg; ui.post { status.text = msg; showStatus() } }
+            busyMsg = null
             updating = false
             ui.post { Toast.makeText(this, r.message, Toast.LENGTH_LONG).show() }
         }.start()
@@ -181,6 +188,24 @@ class MainActivity : Activity() {
         @android.webkit.JavascriptInterface fun unrestricted(): Boolean = this@MainActivity.unrestricted()
         @android.webkit.JavascriptInterface fun askUnrestricted() { ui.post { requestUnrestricted() } }
         @android.webkit.JavascriptInterface fun openBatterySettings() { ui.post { openBatteryPage() } }
+        // the Updates page (/updates)
+        @android.webkit.JavascriptInterface fun updateInfo(): String = Updates.info(this@MainActivity, busyMsg ?: if (updating) "Updating…" else null)
+        @android.webkit.JavascriptInterface fun checkUpdates() {
+            if (updating) return
+            busyMsg = "Checking for updates…"
+            Thread { try { Updates.check(this@MainActivity) } finally { busyMsg = null } }.start()
+        }
+        @android.webkit.JavascriptInterface fun updateNow() {
+            Thread {
+                val e = try { Updater.available(this@MainActivity) } catch (x: Exception) { Updates.put(this@MainActivity, "error" to x.message); null }
+                if (e != null) ui.post { install(e) }
+            }.start()
+        }
+        @android.webkit.JavascriptInterface fun downloadApp() {
+            val u = Updates.read(this@MainActivity).optJSONObject("app")?.optString("url")?.takeIf { it.startsWith("https://") }
+                ?: "https://downloads.deemwar.com/ownshopai/android/ownshop.apk"
+            ui.post { startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(u))) }
+        }
         @android.webkit.JavascriptInterface fun shareText(subject: String, text: String) {
             ui.post {
                 val send = Intent(Intent.ACTION_SEND).setType("text/plain")
