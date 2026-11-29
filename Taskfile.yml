@@ -44,6 +44,11 @@ tasks:
       - mkdir -p third_party && rsync -a --delete --exclude .git "{{.WACLI_SRC}}/" third_party/wacli/
       - LLAMA_TAG={{.LLAMA_TAG}} WHISPER_VERSION={{.WHISPER_VERSION}} sh scripts/linux-arm64.sh
 
+  css:
+    desc: rebuild web/style.css from css/app.css and web/pages.html with the Tailwind CSS standalone CLI and daisyUI (downloaded once, pinned, into third_party/css; no node); commit the result
+    cmds:
+      - sh scripts/build-css.sh
+
   check:
     desc: vet and test (plain build, then the voice build with whisper.cpp and libopus linked in)
     deps: [voice-deps]

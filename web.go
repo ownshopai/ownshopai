@@ -85,8 +85,14 @@ func (a *App) Routes() http.Handler {
 	m.HandleFunc("POST /setup/1", a.setupShop)
 	m.HandleFunc("POST /setup/2", a.uploadProducts("/setup/3", "/setup/2"))
 	m.HandleFunc("POST /setup/3", a.setupPayment)
+	m.HandleFunc("GET /setup/reach", a.setupReach)
+	m.HandleFunc("POST /setup/reach", a.saveReach)
 	m.HandleFunc("POST /setup/done", func(w http.ResponseWriter, r *http.Request) {
 		a.S.Set("setup_done", "1")
+		if a.S.Get("sells") == "services" {
+			back(w, r, "/orders", "Your shop is ready. New bookings show up here.")
+			return
+		}
 		back(w, r, "/orders", "Your shop is ready. New orders show up here.")
 	})
 	m.HandleFunc("GET /sample.xlsx", a.sampleFile)
@@ -149,7 +155,7 @@ func (a *App) page(w http.ResponseWriter, name string, data map[string]any) {
 	nav := [][2]string{{"orders", "Orders"}, {"products", "Products"}}
 	switch data["Sells"] {
 	case "services":
-		nav = [][2]string{{"orders", "Orders"}, {"calendar", "Calendar"}, {"products", "Services"}}
+		nav = [][2]string{{"orders", "Bookings"}, {"calendar", "Calendar"}, {"products", "Services"}}
 	}
 	if data["Setup"] == true {
 		data["Steps"] = setupSteps(data["Sells"].(string))
@@ -202,8 +208,10 @@ func (a *App) setup(w http.ResponseWriter, r *http.Request) {
 	} else {
 		d["File"] = FileStatus{}
 	}
-	if step == 4 {
+	if step == 4 { // after "Where do customers find you?" (step 4 of the steps bar): set up only those
 		a.channelData(d)
+		d["Step"] = 5
+		d["Reach"] = a.reach()
 	}
 	if step == 2 {
 		d["Have"] = a.haveText()
@@ -329,6 +337,54 @@ func (a *App) setupPayment(w http.ResponseWriter, r *http.Request) {
 		back(w, r, "/setup/3", err.Error())
 		return
 	}
+	http.Redirect(w, r, "/setup/reach", http.StatusSeeOther)
+}
+
+// reachKinds are the places customers can reach the shop, as the "reach" setting stores them.
+var reachKinds = []string{"web", "telegram", "whatsapp"}
+
+// reach is the owner's answer to "Where do customers find you?"; nil before they answer (then every channel shows).
+func (a *App) reach() map[string]bool {
+	v := a.S.Get("reach")
+	if v == "" {
+		return nil
+	}
+	m := map[string]bool{}
+	for _, k := range strings.Split(v, ",") {
+		if slices.Contains(reachKinds, k) {
+			m[k] = true
+		}
+	}
+	if len(m) == 0 {
+		return nil
+	}
+	return m
+}
+
+func (a *App) setupReach(w http.ResponseWriter, r *http.Request) {
+	d := map[string]any{"Setup": true, "Step": 4, "Msg": r.URL.Query().Get("msg"), "V": a.values("sells")}
+	a.websiteData(d)
+	reach := a.reach()
+	if reach == nil {
+		reach = map[string]bool{"web": true} // the free web page is on by default
+	}
+	d["Reach"] = reach
+	a.page(w, "setup", d)
+}
+
+func (a *App) saveReach(w http.ResponseWriter, r *http.Request) {
+	r.ParseForm()
+	var picked []string
+	for _, k := range reachKinds {
+		if slices.Contains(r.Form["reach"], k) {
+			picked = append(picked, k)
+		}
+	}
+	if len(picked) == 0 {
+		back(w, r, "/setup/reach", "Pick at least one place customers find you.")
+		return
+	}
+	a.S.Set("reach", strings.Join(picked, ","))
 	http.Redirect(w, r, "/setup/4", http.StatusSeeOther)
 }
 
@@ -559,7 +615,11 @@ func (a *App) setStatus(w http.ResponseWriter, r *http.Request) {
 		back(w, r, "/orders", err.Error())
 		return
 	}
-	msg := fmt.Sprintf("Order %d is now %s.", id, o.StatusLabel())
+	what := "Order"
+	if a.S.Get("sells") == "services" {
+		what = "Booking"
+	}
+	msg := fmt.Sprintf("%s %d is now %s.", what, id, o.StatusLabel())
 	if err := a.Bot.Notify(o.Customer, a.Bot.StatusMessage(o, a.Dir)); err != nil {
 		msg += " The message to the customer was NOT sent: " + err.Error()
 	} else {
@@ -818,7 +878,7 @@ func setupSteps(sells string) []setupStep {
 	if sells == "services" {
 		second = setupStep{"Services", "/setup/type?picked=1"}
 	}
-	return []setupStep{{"Shop", ""}, second, {"Payment", ""}, {"Chat channels", ""}}
+	return []setupStep{{"Shop", ""}, second, {"Payment", ""}, {"Where customers find you", "/setup/reach"}, {"Chat channels", ""}}
 }
 
 // haveText is what "Keep ..." on the products step offers: "1 product", "15 products".

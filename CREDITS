@@ -28,6 +28,10 @@ go-qrcode - github.com/skip2/go-qrcode
 websocket - github.com/coder/websocket (the link relay connection)
   ISC License.
 
+Tailwind CSS v4.3.5 and daisyUI v5.8.3 - generate web/style.css (scripts/build-css.sh; not needed to build ownshop)
+  MIT License, Copyright (c) Tailwind Labs, Inc. and Copyright (c) 2020 Pouya Saadeghi.
+  Sources: https://github.com/tailwindlabs/tailwindcss and https://github.com/saadeghi/daisyui
+
 yamux - github.com/hashicorp/yamux (many chats over the one link relay connection)
   Mozilla Public License 2.0, unmodified. Source: https://github.com/hashicorp/yamux
 

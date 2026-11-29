@@ -700,7 +700,7 @@ func TestWebsiteCardComingSoonAndNoOldModes(t *testing.T) {
 		return rr.Body.String()
 	}
 	b := page()
-	if !strings.Contains(b, "Coming soon") || !strings.Contains(b, "<button disabled>Sign in with Google</button>") {
+	if !strings.Contains(b, "Coming soon") || !strings.Contains(b, " disabled>Sign in with Google</button>") {
 		t.Fatal("no Coming soon while the service is down")
 	}
 	for _, gone := range []string{"Quick link", "trycloudflare", "own domain", "Tunnel token", "(recommended)", "cloudflared", "tunnel program", "New tunnel key"} {
