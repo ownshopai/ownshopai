@@ -155,7 +155,7 @@ func TestBookingPageControls(t *testing.T) {
 		return rr.Body.String()
 	}
 	// A preset is simple: one service, Opens/Closes and day chips, Advanced closed.
-	for _, path := range []string{"/setup/type?picked=1", "/settings"} {
+	for _, path := range []string{"/setup/type?picked=1", "/shop"} {
 		b := get(path)
 		for _, want := range []string{`<select name="opens"><option`, `<option value="09:00" selected>9:00 AM</option>`, `<option value="18:00" selected>6:00 PM</option>`,
 			`name="day" value="Mon" checked`, `name="day" value="Sun" >`, `<details class="adv" id="adv"><summary>Advanced</summary>`,
@@ -176,7 +176,7 @@ func TestBookingPageControls(t *testing.T) {
 	// A schedule with a break, or an override, opens Advanced and locks the simple fields.
 	app.S.Set("sells", "services")
 	app.S.SetOverride("2026-12-25", nil)
-	b = get("/settings")
+	b = get("/shop")
 	for _, want := range []string{`<div class="simple" hidden>`, `<select name="opens" disabled>`, `<details class="adv" id="adv" open>`, `name="ov_date_0" value="2026-12-25"`, `name="ov_off_0" value="1" checked`} {
 		if !strings.Contains(b, want) {
 			t.Fatalf("complex settings lacks %q", want)

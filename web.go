@@ -579,8 +579,11 @@ func (a *App) savePayment(r *http.Request) error {
 
 func (a *App) saveSettings(w http.ResponseWriter, r *http.Request) {
 	to := "/settings"
-	if r.URL.Query().Get("ret") == "payment" {
+	switch r.URL.Query().Get("ret") {
+	case "payment":
 		to = "/payment"
+	case "shop":
+		to = "/shop"
 	}
 	if err := r.ParseMultipartForm(10 << 20); err != nil && err != http.ErrNotMultipart {
 		back(w, r, to, err.Error())

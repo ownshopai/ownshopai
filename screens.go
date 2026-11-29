@@ -21,6 +21,10 @@ func (a *App) screenRoutes(m *http.ServeMux) {
 		a.channelData(d)
 		a.page(w, "channelspage", d)
 	})
+	m.HandleFunc("GET /shop", func(w http.ResponseWriter, r *http.Request) {
+		d := map[string]any{"V": a.values(settingKeys...), "H": a.hoursForm(), "Msg": r.URL.Query().Get("msg"), "Ret": "shop"}
+		a.page(w, "shopdetails", d)
+	})
 	m.HandleFunc("GET /payment", func(w http.ResponseWriter, r *http.Request) {
 		d := map[string]any{"V": a.values("qr_path", "upi_id", "upi_name", "pay_note", "pay_link"), "Msg": r.URL.Query().Get("msg"),
 			"Ret": "payment", "Pay": a.payForm(r.URL.Query().Get("pay"), false)}

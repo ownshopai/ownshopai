@@ -409,7 +409,7 @@ func TestUCPSettingsToggle(t *testing.T) {
 	eq(t, "on", h.s.Get("ucp_enabled"), "on")
 	http.PostForm(srv.URL+"/settings", url.Values{"ucp_enabled": {""}})
 	eq(t, "off", h.s.Get("ucp_enabled"), "")
-	res, _ := http.Get(srv.URL + "/settings")
+	res, _ := http.Get(srv.URL + "/shop")
 	b, _ := io.ReadAll(res.Body)
 	if !strings.Contains(string(b), "Let AI shopping agents order here") {
 		t.Fatal("settings page lacks the UCP toggle")
