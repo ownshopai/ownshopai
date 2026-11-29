@@ -49,6 +49,9 @@ class MainActivity : Activity() {
                 startActivity(Intent(Intent.ACTION_VIEW, r.url)) // other sites open in the browser
                 return true
             }
+            override fun onPageFinished(v: WebView, url: String) {
+                if (openPath != null && Uri.parse(url).path == openPath) openPath = null
+            }
         }
         web.webChromeClient = object : WebChromeClient() {
             override fun onShowFileChooser(v: WebView, cb: ValueCallback<Array<Uri>>, p: FileChooserParams): Boolean {
@@ -103,8 +106,7 @@ class MainActivity : Activity() {
                 val url = s.optString("url")
                 if (url != loadedUrl) {
                     loadedUrl = url
-                    val p = openPath
-                    openPath = null
+                    val p = openPath // cleared once that page has loaded (a stale url from before a restart can fail first)
                     web.loadUrl(if (p != null) url.replace("/?t=", "$p?t=") else url)
                     web.visibility = android.view.View.VISIBLE
                     status.visibility = android.view.View.GONE
