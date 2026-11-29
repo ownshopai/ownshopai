@@ -2,9 +2,11 @@ package main
 
 import (
 	"context"
+
 	"crypto/subtle"
 	"errors"
 	"fmt"
+	llmkit "github.com/muthuishere/toolnexus/golang"
 	"log"
 	"net"
 	"net/http"
@@ -25,6 +27,28 @@ type ShopOptions struct {
 	// Website starts the public web chat listener (a TCP port other devices can reach). The Android app
 	// leaves it off unless the owner turns it on.
 	Website bool
+	// ModelInBackground starts the model after the owner page is up (Android: a restart must not keep the page
+	// down while the model loads). Messages that arrive meanwhile wait for it.
+	ModelInBackground bool
+}
+
+// busyHook, when set (the Android engine), is told when a customer message starts (+1) and ends (-1), so the
+// app can keep the CPU awake only while a reply is being made.
+var busyHook func(delta int)
+
+// lateBrain is a model that is still starting: Run waits until it is there.
+type lateBrain struct {
+	ready chan struct{}
+	b     Brain
+}
+
+func (l *lateBrain) Run(ctx context.Context, prompt string, tk *llmkit.Toolkit) (llmkit.RunResult, error) {
+	select {
+	case <-l.ready:
+		return l.b.Run(ctx, prompt, tk)
+	case <-ctx.Done():
+		return llmkit.RunResult{}, ctx.Err()
+	}
 }
 
 // Shop is a running shop: model, channels, products file, orders file, owner page.
@@ -48,13 +72,44 @@ func openShop(o ShopOptions) (*Shop, error) {
 	if err != nil {
 		return nil, fmt.Errorf("database: %w", err)
 	}
-	m, stopModel := startModel(s)
+	var m Brain
+	var stopModel func()
+	if o.ModelInBackground {
+		lb := &lateBrain{ready: make(chan struct{})}
+		var mu sync.Mutex
+		stopped, stop := false, func() {}
+		go func() {
+			b, st := startModel(s)
+			mu.Lock()
+			lb.b, stop = b, st
+			if stopped { // Stop came while the model was starting
+				st()
+			}
+			mu.Unlock()
+			close(lb.ready)
+		}()
+		m = lb
+		stopModel = func() {
+			mu.Lock()
+			defer mu.Unlock()
+			stopped = true
+			stop()
+		}
+	} else {
+		m, stopModel = startModel(s)
+	}
 	hub := NewHub(nil)
 	g := NewGuard(hub, s)
 	g.Typing = hub.Typing
 	bot := &Bot{S: s, M: m, Send: g, Debug: func(m string) { log.Println(m) }, Dir: o.Dir}
 	go bot.Warm(context.Background())
-	hub.OnMessage = func(in Inbound) { receive(s, bot, in) }
+	hub.OnMessage = func(in Inbound) {
+		if h := busyHook; h != nil {
+			h(1)
+			defer h(-1)
+		}
+		receive(s, bot, in)
+	}
 	sf := NewShopFile(s, filepath.Join(o.Dir, "products.xlsx"))
 	if err := sf.Load(); err != nil && sf.Status().Exists {
 		log.Printf("products file: %v", err)

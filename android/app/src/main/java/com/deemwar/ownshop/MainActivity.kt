@@ -39,6 +39,8 @@ class MainActivity : Activity() {
         web.settings.javaScriptEnabled = true
         web.settings.domStorageEnabled = true
         web.settings.allowFileAccess = false
+        // the Settings page's "Always on" card (only our own pages on 127.0.0.1 load in this WebView)
+        web.addJavascriptInterface(AppBridge(), "OwnShopApp")
         web.webViewClient = object : WebViewClient() {
             override fun shouldOverrideUrlLoading(v: WebView, r: WebResourceRequest): Boolean {
                 if (r.url.host == "127.0.0.1") return false
@@ -151,14 +153,34 @@ class MainActivity : Activity() {
     }
 
     private fun askBattery() {
-        val pm = getSystemService(PowerManager::class.java)
         val asked = File(filesDir, "asked-battery")
-        if (pm.isIgnoringBatteryOptimizations(packageName) || asked.exists()) return
+        if (unrestricted() || asked.exists()) return
         asked.writeText("1")
+        requestUnrestricted()
+    }
+
+    private fun unrestricted() = getSystemService(PowerManager::class.java).isIgnoringBatteryOptimizations(packageName)
+
+    private fun requestUnrestricted() {
         try {
             startActivity(Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, Uri.parse("package:$packageName")))
         } catch (_: Exception) {
         }
+    }
+
+    // The app info page holds "App battery usage" (Unrestricted) on Motorola, Pixel and most phones.
+    private fun openBatteryPage() {
+        try {
+            startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:$packageName")))
+        } catch (_: Exception) {
+            startActivity(Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS))
+        }
+    }
+
+    inner class AppBridge {
+        @android.webkit.JavascriptInterface fun unrestricted(): Boolean = this@MainActivity.unrestricted()
+        @android.webkit.JavascriptInterface fun askUnrestricted() { ui.post { requestUnrestricted() } }
+        @android.webkit.JavascriptInterface fun openBatterySettings() { ui.post { openBatteryPage() } }
     }
 
     @Deprecated("framework callback")

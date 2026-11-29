@@ -18,6 +18,16 @@ object Updater {
     }
 
     fun update(c: Context, e: Net.Entry, progress: (String) -> Unit): Result {
+        val wl = c.getSystemService(android.os.PowerManager::class.java).newWakeLock(android.os.PowerManager.PARTIAL_WAKE_LOCK, "ownshop:update")
+        wl.acquire(10 * 60 * 1000L)
+        try {
+            return run(c, e, progress)
+        } finally {
+            if (wl.isHeld) wl.release()
+        }
+    }
+
+    private fun run(c: Context, e: Net.Entry, progress: (String) -> Unit): Result {
         val tmp = File(Paths.engineDir(c), "download/libownshop.so")
         try {
             Net.download(e.url, e.sha256, tmp) { done, total -> progress("Downloading update… ${done shr 20}/${total shr 20} MB") }

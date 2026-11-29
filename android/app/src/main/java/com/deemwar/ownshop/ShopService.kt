@@ -25,6 +25,9 @@ class ShopService : Service() {
         startForeground(NOTE_ID, note("Starting your shop…"), ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE)
         if (!started) {
             started = true
+            Engine.wakeLock = getSystemService(android.os.PowerManager::class.java)
+                .newWakeLock(android.os.PowerManager.PARTIAL_WAKE_LOCK, "ownshop:reply").apply { setReferenceCounted(false) }
+            Watchdog.schedule(this)
             State.write(this, "phase" to "starting") // a state.json from a process that died is stale
             Thread({ run() }, "shop").start()
         }
@@ -144,9 +147,15 @@ class ShopService : Service() {
     }
 }
 
+// Starts the shop after a reboot and after the APK is updated (both may start a foreground service from the background).
 class BootReceiver : android.content.BroadcastReceiver() {
     override fun onReceive(c: Context, i: Intent) {
-        if (i.action == Intent.ACTION_BOOT_COMPLETED) ShopService.start(c)
+        when (i.action) {
+            Intent.ACTION_BOOT_COMPLETED, Intent.ACTION_LOCKED_BOOT_COMPLETED, Intent.ACTION_MY_PACKAGE_REPLACED -> {
+                Watchdog.schedule(c)
+                Watchdog.startShop(c)
+            }
+        }
     }
 }
 

@@ -43,6 +43,42 @@ The shell reads `https://downloads.deemwar.com/ownshopai/update.json`. Entry `an
 
 A loaded library cannot be unloaded, which is why the shop has its own process: every swap is a fresh process.
 
+## Always on
+The owner marks the app Unrestricted; the shop then runs all the time.
+- Foreground service type `specialUse` with the "Shop open" notification, `START_STICKY`, in its own `:shop` process,
+  started by the activity. Closing or swiping the app away leaves it running.
+- `BootReceiver`: `BOOT_COMPLETED`, `LOCKED_BOOT_COMPLETED` (only delivered to direct-boot-aware apps, so in practice
+  the normal boot event starts it) and `MY_PACKAGE_REPLACED` start the service. All three may start a foreground
+  service from the background.
+- Battery: a one-time prompt (`REQUEST_IGNORE_BATTERY_OPTIMIZATIONS`) when the shop first opens, plus an "Always on
+  (Android)" card in Settings, shown only inside the app through a JS bridge (`OwnShopApp`). The card shows the
+  current state and has buttons to ask for the exemption and to open the app's battery page.
+- Wake lock: the engine tells the app when a customer message starts and ends (`busyHook` -> JNI `Engine.onBusy`),
+  and a partial wake lock `ownshop:reply` is held only for that time (10 min cap). Engine updates hold `ownshop:update`.
+- Watchdog: an inexact 15-minute alarm (`WatchdogReceiver`) checks `/health` and starts the service when it doesn't
+  answer. A crash of the shop process is restarted by the system (`START_STICKY`).
+- The engine binds 127.0.0.1:2007 when that port is free (otherwise any port) and starts the model in the background
+  (`ModelInBackground`), so after any restart the page answers within about a second while the model loads.
+
+Emulator results (time until `/health` answered again):
+
+| Event | Result |
+|---|---|
+| App swiped away from recents | the shop process was untouched and kept answering |
+| `adb shell am kill` | no effect: a foreground service is not killable this way, still answering |
+| Crash (SIGSEGV to the shop process) | 1.6 s |
+| Second crash right after (SIGKILL) | 4.3 s |
+| Reboot | 8.7 s after boot completed (about 29 s after the reboot command), app not opened |
+| APK reinstall over a running app (`MY_PACKAGE_REPLACED`) | about 1 s |
+| Engine auto-update | page down for 0.6 s at most (polled every 200 ms) |
+| Chat reply | `ownshop:reply` acquired when the message arrived, released 1.5 s later after the reply |
+
+Not verified: the watchdog actually firing (it is registered: `dumpsys alarm` lists it every 900 s; firing needs 15+
+minutes with the service down and not restarted by the system). The Settings card HTML is served
+(checked on `/settings`), but the card was not opened visually in the app. After a **force
+stop** (Settings > Force stop, or `am force-stop`) Android delivers no broadcasts and cancels alarms until the app is
+opened again, so neither boot nor the watchdog start it. That is Android's rule; tell the owner never to force stop the app.
+
 ## Verified on the emulator (Android 15 / API 35, arm64, google_apis)
 - Engine loads from the APK; the WebView shows the owner pages (setup wizard) through the token URL.
 - In the WebView: wizard "Next" (POST form, 303 redirect, token cookie) and a products.xlsx upload through the system
@@ -111,6 +147,16 @@ Install the APK (`adb install` or the F-Droid repo), then:
 11. Android 10 (API 29, minSdk): steps 1-5 and 9 (`System.load` from filesDir and exec from nativeLibraryDir on the oldest
     supported version). Android 14: steps 1-3, 7 and 8 (foreground service type `specialUse` rules started there).
 12. OEM killers (Motorola is mild; Xiaomi/Samsung are not): if replies stop with the screen off, note the phone and setting.
+13. Always on (Motorola: first set Settings > Battery > App battery usage > OwnShop AI > Unrestricted; the app's
+    Settings > "Always on (Android)" card must then say On). After each of these, open `http://127.0.0.1:2007/health`
+    in the phone's browser (or send a WhatsApp message) and check it answers within 1 minute:
+    a. close the app and swipe it away from recents;
+    b. `adb shell am kill com.deemwar.ownshop`;
+    c. crash: `adb shell run-as com.deemwar.ownshop kill -11 $(adb shell pidof com.deemwar.ownshop:shop)`;
+    d. reboot the phone, do not open the app;
+    e. install a newer APK over it, do not open the app;
+    f. an engine update: the page is gone for a few seconds at most.
+    Also leave the screen off overnight with no chats, then send one: it must answer (watchdog and Doze).
 
 ## Go / no-go
 **Go** for the one-APK design: every piece the plan depended on works on Android 15 (engine as a loaded library,

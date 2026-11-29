@@ -266,6 +266,13 @@ document.getElementById('svcs').addEventListener('click',function(e){if(e.target
 <p><button>Save</button></p></form>
 <h2>Chat channels</h2>
 {{template "channels" .}}
+<div id="always-on" hidden><h2>Always on (Android)</h2>
+<div class="card"><p id="always-on-state"></p>
+<p class="muted">The shop answers customers only while it runs. Let it run in the background without limits: on Motorola, Settings &gt; Battery &gt; App battery usage &gt; OwnShop AI &gt; Unrestricted (other phones: App info &gt; Battery).</p>
+<div class="row"><button type="button" id="always-on-ask">Allow running all the time</button><button type="button" class="ghost" onclick="OwnShopApp.openBatterySettings()">Open battery settings</button></div></div></div>
+<script>(function(){if(!window.OwnShopApp)return;var d=document.getElementById('always-on'),s=document.getElementById('always-on-state'),b=document.getElementById('always-on-ask');
+function show(){var ok=OwnShopApp.unrestricted();s.innerHTML=ok?'<b>On:</b> battery optimisation is off for OwnShop AI.':'<b>Off:</b> the phone may stop the shop to save battery.';b.hidden=ok}
+b.onclick=function(){OwnShopApp.askUnrestricted()};d.hidden=false;show();document.addEventListener('visibilitychange',show)})();</script>
 <h2 id="updates">Updates</h2>
 <div class="card"><p>You have OwnShop AI version <b>{{.Upd.Version}}</b>.</p>
 {{if eq .Upd.State "checking"}}<p class="muted">Looking for a new version...</p>

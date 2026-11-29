@@ -9,6 +9,7 @@ package main
 
 /*
 #include <stdlib.h>
+extern void ownshop_busy(int on);
 */
 import "C"
 
@@ -22,6 +23,27 @@ import (
 	"path/filepath"
 	"sync"
 )
+
+var busy struct {
+	sync.Mutex
+	n int
+}
+
+func init() {
+	busyHook = func(d int) {
+		busy.Lock()
+		defer busy.Unlock()
+		was := busy.n > 0
+		busy.n += d
+		if now := busy.n > 0; now != was {
+			on := 0
+			if now {
+				on = 1
+			}
+			C.ownshop_busy(C.int(on))
+		}
+	}
+}
 
 var engine struct {
 	mu   sync.Mutex
@@ -58,9 +80,12 @@ func engineStart(dataDir, helperDir, modelsDir string) (string, error) {
 	if f, err := os.OpenFile(filepath.Join(dataDir, "ownshop.log"), os.O_CREATE|os.O_APPEND|os.O_WRONLY, 0o600); err == nil {
 		setLogOutput(f)
 	}
-	ln, err := net.Listen("tcp", "127.0.0.1:0")
+	// the same port every start when it is free (the page and the app's checks stay on one address), else any
+	ln, err := net.Listen("tcp", addrFor(defaultPort))
 	if err != nil {
-		return "", fmt.Errorf("web: %w", err)
+		if ln, err = net.Listen("tcp", "127.0.0.1:0"); err != nil {
+			return "", fmt.Errorf("web: %w", err)
+		}
 	}
 	b := make([]byte, 24)
 	if _, err := rand.Read(b); err != nil {
@@ -74,7 +99,7 @@ func engineStart(dataDir, helperDir, modelsDir string) (string, error) {
 		website = st.Get("android_website") == "on" // the public web chat port: off unless the owner turns it on
 		st.DB.Close()
 	}
-	sh, err := openShop(ShopOptions{Dir: dataDir, DBPath: dbPath, Listener: ln, Token: token, Website: website})
+	sh, err := openShop(ShopOptions{Dir: dataDir, DBPath: dbPath, Listener: ln, Token: token, Website: website, ModelInBackground: true})
 	if err != nil {
 		ln.Close()
 		return "", err
