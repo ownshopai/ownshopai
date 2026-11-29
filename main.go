@@ -25,6 +25,7 @@ const usage = `ownshop - OwnShop AI, a free, local shop assistant that works wit
 Shop owners: double-click OwnShop AI. Everything else happens in the browser.
 
 For developers:
+  ownshop version | ownshop update [--check]                  show the version; look for (or install) a newer one
   ownshop                                                     same as a double-click (add --background to skip the browser)
   global: -data <dir> (or OWNSHOP_DATA_DIR) keeps every file there; -public-port <n> (or OWNSHOP_PUBLIC_PORT, default 2008)
           OWNSHOP_HELPER_DIR=<dir> runs wacli and llama-server from that folder as they are (nothing unpacked)
@@ -97,6 +98,17 @@ func main() {
 		return
 	}
 	cmd, args := os.Args[1], os.Args[2:]
+	switch cmd {
+	case "version", "--version":
+		fmt.Println("ownshop " + version)
+		return
+	case "update": // ownshop update [--check]
+		if err := runUpdate(args, os.Stdout); err != nil {
+			fmt.Fprintln(os.Stderr, "ownshop update: "+err.Error())
+			os.Exit(1)
+		}
+		return
+	}
 	if runCLI(cmd, args) {
 		return
 	}

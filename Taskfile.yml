@@ -3,6 +3,9 @@ version: '3'
 vars:
   WHISPER_VERSION: v1.9.0
   LLAMA_TAG: b9620 # llama.cpp release with Qwen3.5 and --jinja tool calls
+  # every build knows its version: a git tag if there is one, else date + git short sha (numbers first, so versions compare)
+  VERSION:
+    sh: 'echo "${VERSION:-$(date -u +%Y.%m.%d.%H%M)+$(git rev-parse --short HEAD 2>/dev/null || echo nogit)}"'
   WACLI_SRC: '{{.WACLI_SRC | default "../apl/external/wacli"}}' # wacli source (upstream project wacli, MIT)
 
 tasks:
@@ -56,16 +59,17 @@ tasks:
     desc: build darwin/arm64, windows/amd64 and windows/arm64 into dist/, each with voice notes, wacli and llama-server inside
     deps: [voice-deps, voice-deps-windows, bundle-deps]
     cmds:
-      - CGO_ENABLED=1 GOOS=darwin GOARCH=arm64 go build -tags voice,bundle -trimpath -ldflags "-s -w" -o dist/ownshop-darwin-arm64 .
-      - CGO_ENABLED=1 GOOS=windows GOARCH=amd64 CC=$PWD/third_party/win/zcc CXX=$PWD/third_party/win/zcxx go build -tags voice,bundle -trimpath -ldflags "-s -w" -o dist/ownshop-windows-amd64.exe .
-      - CGO_ENABLED=1 GOOS=windows GOARCH=arm64 CC=$PWD/third_party/winarm/zcc CXX=$PWD/third_party/winarm/zcxx go build -tags voice,bundle -trimpath -ldflags "-s -w" -o dist/ownshop-windows-arm64.exe .
+      - CGO_ENABLED=1 GOOS=darwin GOARCH=arm64 go build -tags voice,bundle -trimpath -ldflags "-s -w -X main.version={{.VERSION}}" -o dist/ownshop-darwin-arm64 .
+      - CGO_ENABLED=1 GOOS=windows GOARCH=amd64 CC=$PWD/third_party/win/zcc CXX=$PWD/third_party/win/zcxx go build -tags voice,bundle -trimpath -ldflags "-s -w -X main.version={{.VERSION}}" -o dist/ownshop-windows-amd64.exe .
+      - CGO_ENABLED=1 GOOS=windows GOARCH=arm64 CC=$PWD/third_party/winarm/zcc CXX=$PWD/third_party/winarm/zcxx go build -tags voice,bundle -trimpath -ldflags "-s -w -X main.version={{.VERSION}}" -o dist/ownshop-windows-arm64.exe .
 
   package:
-    desc: the one download per OS, models included - dist/ownshop-macos-arm64.dmg and dist/ownshop-setup-windows-{amd64,arm64}.exe (needs models/)
+    desc: the one download per OS, models included - dist/ownshop-macos-arm64.dmg and dist/ownshop-setup-windows-{amd64,arm64}.exe, plus dist/update.json (the update manifest; nothing is uploaded; needs models/)
     deps: [build]
     cmds:
-      - sh scripts/macos-dmg.sh
+      - VERSION={{.VERSION}} sh scripts/macos-dmg.sh
       - sh scripts/windows-setup.sh
+      - VERSION={{.VERSION}} sh scripts/update-manifest.sh
 
   eval:
     desc: score the model on ~44 customer messages (needs bundled/ from task bundle-deps and models/qwen35-0.8b-q4km.gguf); writes docs/eval.txt
