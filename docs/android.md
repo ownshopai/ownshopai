@@ -182,3 +182,11 @@ Install the APK (`adb install` or the F-Droid repo), then:
 loopback+token owner pages in a WebView, helpers exec'd from the native library folder, model download, engine swap
 with sha check and rollback). The open risks are on real hardware, not in the design: wacli on Android, staying alive
 for 24 h with the screen off, and reply speed on a mid-range phone. Run the test list above before publishing.
+
+## Updates screen and publishing (no adb)
+
+- **Updates** is its own item in the app's menu (`/updates`; Settings > Updates links to it). It shows the app and engine versions, when the app last checked, the notes, **Update now** for a newer engine and **Download new app** when the APK itself is newer, plus the result of the last update (or its rollback). The page talks to the app through `window.OwnShopApp` (`updateInfo`, `checkUpdates`, `updateNow`, `downloadApp`). The app keeps what it found in `files/updates.json`.
+- **When it checks:** when the app opens (it asks "Update ready"), when the owner presses Check, and every 6 hours from the watchdog alarm, which posts a notification when something new is found. Tapping the notification opens Updates.
+- **Manifest:** `android-arm64-engine` holds {url, sha256, version, notes}. `android-app` holds {url, sha256, version, code, notes}, where `code` is the APK's versionCode. The build sets it to the minutes since 2026-01-01 UTC, so each build is newer (two builds in the same minute get the same code).
+- **Publish:** `NOTES="..." sec run CLOUDFLARE_ALLPURPOSE_TOKEN,CLOUDFLARE_ACCOUNT_ID -- scripts/android-publish.sh <version-with-dash>`. It uploads the .so and the APK (also as `ownshop.apk`), backs up update.json under `previous/`, and sets both entries. Give every build a version later than the last one published (`VERSION=2026.11.29.1500+<sha> scripts/android-build.sh`), or phones will not see it as newer.
+- **Tested on the emulator against downloads.deemwar.com:** the check found the published engine and app; Update now installed the engine in a few seconds; the page came back on Updates with "Updated to …". The update prompt on app open worked as well. **Not tested:** installing the downloaded APK through the browser, and the 6-hour notification.
