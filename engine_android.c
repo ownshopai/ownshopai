@@ -4,6 +4,10 @@
 #include <string.h>
 #include "_cgo_export.h"
 
+#include <android/log.h>
+
+void ownshop_logcat(const char *line) { __android_log_write(ANDROID_LOG_INFO, "OwnShop", line); }
+
 static JavaVM *vm;
 static jclass engineClass;
 static jmethodID onBusy;

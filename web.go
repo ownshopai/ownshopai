@@ -126,6 +126,7 @@ func (a *App) Routes() http.Handler {
 	m.HandleFunc("POST /channels/whatsapp/{acct}/link", a.link)
 	m.HandleFunc("POST /channels/whatsapp/{acct}/remove", a.removeWhatsApp)
 	m.HandleFunc("GET /channels/whatsapp/{acct}/qr.png", a.waQR)
+	m.HandleFunc("GET /diagnostics/log", a.diagLog)
 	m.HandleFunc("POST /channels/telegram", a.saveTelegram)
 	m.HandleFunc("GET /start-over/{kind}", a.startOverPage)
 	m.HandleFunc("POST /start-over/{kind}", a.startOver)
@@ -636,6 +637,7 @@ func (a *App) resolveHandoff(w http.ResponseWriter, r *http.Request) {
 type chanRow struct {
 	Name, Account, Label, Status string
 	QR, Linkable                 bool
+	PairCode                     string
 }
 
 func (a *App) channelRows() []chanRow {
@@ -653,7 +655,7 @@ func (a *App) channelRows() []chanRow {
 			r.Label = "Web chat (test customers)"
 		}
 		if w, ok := ch.(*Wacli); ok {
-			r.QR, r.Linkable, r.Label = w.QR() != "", true, "WhatsApp number "+ch.Account()
+			r.QR, r.Linkable, r.Label, r.PairCode = w.QR() != "", true, "WhatsApp number "+ch.Account(), w.PairCode()
 		}
 		rows = append(rows, r)
 	}
@@ -670,7 +672,7 @@ func (a *App) channelRows() []chanRow {
 // pairing is true while a WhatsApp pairing code is on screen (the page then refreshes itself).
 func (a *App) pairing() bool {
 	for _, r := range a.channelRows() {
-		if r.QR || strings.HasPrefix(r.Status, "starting the link") {
+		if r.QR || r.PairCode != "" || strings.HasPrefix(r.Status, "starting the link") {
 			return true
 		}
 	}
@@ -728,7 +730,7 @@ func (a *App) addWhatsApp(w http.ResponseWriter, r *http.Request) {
 	if list := waAccounts(a.S); !slices.Contains(list, acct) {
 		a.S.Set("wa_accounts", strings.Join(append(list, acct), ","))
 	}
-	if err := wa.Link(); err != nil {
+	if err := wa.Link(r.FormValue("phone")); err != nil {
 		back(w, r, ret(r), err.Error())
 		return
 	}
@@ -741,8 +743,14 @@ func (a *App) link(w http.ResponseWriter, r *http.Request) {
 		back(w, r, ret(r), "That number is not running.")
 		return
 	}
-	if err := wa.Link(); err != nil {
+	phone := r.FormValue("phone")
+	log.Printf("whatsapp %s: Link pressed on the owner page (by phone number: %v)", wa.Acct, phone != "")
+	if err := wa.Link(phone); err != nil {
 		back(w, r, ret(r), err.Error())
+		return
+	}
+	if phone != "" {
+		back(w, r, ret(r), "Getting a code for the phone number.")
 		return
 	}
 	back(w, r, ret(r), "Getting a pairing code.")

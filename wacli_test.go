@@ -133,7 +133,7 @@ func TestWacliLinkShowsQRThenFollows(t *testing.T) {
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
 	w.ctx, w.on, w.start = ctx, func(Inbound) {}, time.Now() // started, not linked yet
-	if err := w.Link(); err != nil {
+	if err := w.Link(""); err != nil {
 		t.Fatal(err)
 	}
 	deadline := time.Now().Add(5 * time.Second)

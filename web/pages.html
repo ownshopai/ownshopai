@@ -206,6 +206,9 @@ document.getElementById('svcs').addEventListener('click',function(e){if(e.target
 <div class="card">{{range .Chans}}<div class="row"><strong>{{.Label}}</strong><span class="pill">{{.Status}}</span>
 {{if .Linkable}}<form method="post" action="/channels/whatsapp/{{.Account}}/link?ret={{$.Ret}}"><button class="ghost">Link again</button></form>{{end}}
 {{if eq .Name "whatsapp"}}<form method="post" action="/channels/whatsapp/{{.Account}}/remove?ret={{$.Ret}}"><button class="ghost">Remove</button></form>{{end}}</div>
+{{if .Linkable}}<form class="row" method="post" action="/channels/whatsapp/{{.Account}}/link?ret={{$.Ret}}"><input type="tel" name="phone" placeholder="Number of the WhatsApp phone, e.g. +91 98765 43210" required style="max-width:22em"><button class="ghost">Link with phone number</button></form>
+<p class="muted">No second screen to scan from? Link with the phone number instead: you get an 8-character code to type on that phone.</p>{{end}}
+{{if .PairCode}}<p>Code for the phone: <strong style="font-size:1.6em;letter-spacing:.15em">{{.PairCode}}</strong></p><p class="muted">On the phone with that number: WhatsApp &gt; Settings &gt; Linked devices &gt; Link a device &gt; Link with phone number instead, then type this code.</p>{{end}}
 {{if .QR}}<p><img src="/channels/whatsapp/{{.Account}}/qr.png" alt="pairing code" width="300" height="300"></p><p class="muted">On the phone: WhatsApp > Settings > Linked devices > Link a device, then point the camera at this code. The code refreshes every few seconds; scan the latest one.</p>{{end}}
 {{else}}<p class="muted">No chat channel connected yet.</p>{{end}}</div>
 <div class="card"><form class="row" method="post" action="/channels/whatsapp?ret={{.Ret}}"><input type="hidden" name="account" value="{{.NextWA}}"><button>Connect WhatsApp</button></form>
@@ -273,6 +276,17 @@ document.getElementById('svcs').addEventListener('click',function(e){if(e.target
 <script>(function(){if(!window.OwnShopApp)return;var d=document.getElementById('always-on'),s=document.getElementById('always-on-state'),b=document.getElementById('always-on-ask');
 function show(){var ok=OwnShopApp.unrestricted();s.innerHTML=ok?'<b>On:</b> battery optimisation is off for OwnShop AI.':'<b>Off:</b> the phone may stop the shop to save battery.';b.hidden=ok}
 b.onclick=function(){OwnShopApp.askUnrestricted()};d.hidden=false;show();document.addEventListener('visibilitychange',show)})();</script>
+<h2 id="diagnostics">Diagnostics</h2>
+<div class="card"><p class="muted">The last 200 lines of the shop's log, for support. Folder names are hidden.</p>
+<pre id="diag-log" style="max-height:20em;overflow:auto;white-space:pre-wrap;font-size:.8em">Loading...</pre>
+<div class="row"><button type="button" id="diag-copy">Copy</button><button type="button" class="ghost" id="diag-share" hidden>Share logs</button><button type="button" class="ghost" id="diag-reload">Reload</button></div></div>
+<script>(function(){var p=document.getElementById('diag-log'),c=document.getElementById('diag-copy'),s=document.getElementById('diag-share');
+function load(){fetch('/diagnostics/log').then(function(r){return r.text()}).then(function(t){p.textContent=t||'(empty)';p.scrollTop=p.scrollHeight}).catch(function(){p.textContent='Could not read the log.'})}
+c.onclick=function(){var t=p.textContent,done=function(){c.textContent='Copied';setTimeout(function(){c.textContent='Copy'},2000)};
+if(navigator.clipboard&&navigator.clipboard.writeText){navigator.clipboard.writeText(t).then(done,function(){sel()})}else sel();
+function sel(){var a=document.createElement('textarea');a.value=t;document.body.appendChild(a);a.select();document.execCommand('copy');a.remove();done()}};
+if(window.OwnShopApp&&OwnShopApp.shareText){s.hidden=false;s.onclick=function(){OwnShopApp.shareText('OwnShop AI log',p.textContent)}}
+document.getElementById('diag-reload').onclick=load;load()})();</script>
 <h2 id="updates">Updates</h2>
 <div class="card"><p>You have OwnShop AI version <b>{{.Upd.Version}}</b>.</p>
 {{if eq .Upd.State "checking"}}<p class="muted">Looking for a new version...</p>

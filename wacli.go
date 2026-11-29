@@ -116,6 +116,8 @@ type Wacli struct {
 	mu      sync.Mutex
 	status  string
 	qr      string
+	code    string             // phone-number pairing code while linking that way
+	unlink  context.CancelFunc // stops the running link (a new one replaces it)
 	on      func(Inbound)
 	ctx     context.Context
 	follow  context.CancelFunc
@@ -142,6 +144,13 @@ func (w *Wacli) Status() string {
 	w.mu.Lock()
 	defer w.mu.Unlock()
 	return w.status
+}
+
+// PairCode is the code to type on the phone while linking by phone number, else "".
+func (w *Wacli) PairCode() string {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	return w.code
 }
 
 // QR is the current pairing code while linking, else "".
@@ -247,21 +256,33 @@ func (w *Wacli) startFollower() {
 			w.set("", "connected")
 			c := w.cmd(ctx, "sync", "--follow", "--webhook", hook.url(w.Acct), "--webhook-allow-private",
 				"--webhook-secret", hook.secret, "--webhook-events", "message", "--download-media", "--events")
+			w.logf("follower run: %s", logArgs(c.Args))
 			stderr, _ := c.StderrPipe()
 			if err := c.Start(); err != nil {
 				w.set("", "could not start wacli: "+err.Error())
+				w.logf("could not start wacli: %v", err)
 				wait(ctx, 30*time.Second)
 				continue
 			}
-			go drainEvents(stderr, func(ev string, data map[string]any) {
-				if ev == "error" {
-					w.set("", fmt.Sprintf("wacli: %v", data["message"]))
+			go drainLines(stderr, func(ev string, data map[string]any, raw string) {
+				switch ev {
+				case "":
+					w.logf("wacli: %s", raw)
+				case "error", "warning":
+					w.logf("wacli event %s: %v", ev, data["message"])
+					if ev == "error" {
+						w.set("", fmt.Sprintf("wacli: %v", data["message"]))
+					}
+				case "message":
+				default:
+					w.logf("wacli event %s", ev)
 				}
 			})
 			err := c.Wait()
 			if ctx.Err() != nil {
 				return
 			}
+			w.logf("follower exited (%v); reconnecting in 10 seconds", err)
 			w.set("", fmt.Sprintf("disconnected (%v); reconnecting in 10 seconds", err))
 			wait(ctx, 10*time.Second)
 		}
@@ -300,82 +321,217 @@ func drainEvents(r io.Reader, f func(event string, data map[string]any)) {
 	}
 }
 
-// Link pairs this account: `wacli --account <name> auth --qr-format text --events`.
-// The QR code comes back as a qr_code event; the web page draws it. When pairing succeeds
-// the follower starts.
-func (w *Wacli) Link() error {
+// Link pairs this account: `wacli --account <name> auth --qr-format text --events`, or with phone set
+// `wacli ... auth --phone <number> --events` (WhatsApp shows a "link with phone number" code instead of a QR).
+// The QR code comes back as a qr_code event, the phone code as a pair_code event; the web page shows it.
+// When pairing succeeds the follower starts. Every attempt is logged (ownshop.log), with the reason the owner sees.
+func (w *Wacli) Link(phone string) error {
+	phone = strings.TrimSpace(phone)
 	w.mu.Lock()
 	ctx, busy := w.ctx, w.pairing
 	w.pairing = true
 	w.mu.Unlock()
+	how := "QR code"
+	if phone != "" {
+		how = "phone number"
+	}
 	if ctx == nil {
+		w.logf("link (%s) not started: the number is not running", how)
 		return fmt.Errorf("not started")
 	}
 	if busy {
-		return nil
+		// the owner asked again (maybe the other way, QR or phone number): stop the running link first
+		w.mu.Lock()
+		stop := w.unlink
+		w.mu.Unlock()
+		w.logf("link (%s) asked while a link is running; stopping that one", how)
+		if stop != nil {
+			stop()
+		}
+		for i := 0; i < 50; i++ {
+			w.mu.Lock()
+			still := w.pairing && w.unlink != nil
+			w.mu.Unlock()
+			if !still {
+				break
+			}
+			time.Sleep(100 * time.Millisecond)
+		}
+		w.mu.Lock()
+		w.pairing = true
+		w.mu.Unlock()
+	}
+	w.logf("link (%s) starting, wacli %s", how, w.Bin)
+	fail := func(reason string) error {
+		w.mu.Lock()
+		w.pairing = false
+		w.mu.Unlock()
+		w.set("", reason)
+		w.logf("link failed: %s", reason)
+		return fmt.Errorf("%s", reason)
 	}
 	w.stopFollower()
 	// A new number needs its own isolated wacli store first. "already exists" is fine.
 	if w.Store != "" {
-		os.MkdirAll(w.Store, 0o700)
+		if err := os.MkdirAll(w.Store, 0o700); err != nil {
+			return fail("cannot create the WhatsApp folder: " + err.Error())
+		}
 	} else if out, err := exec.CommandContext(ctx, w.Bin, "accounts", "add", w.Acct, "--no-auth").CombinedOutput(); err != nil &&
 		!strings.Contains(string(out), "already exists") {
-		w.mu.Lock()
-		w.pairing = false
-		w.mu.Unlock()
-		return fmt.Errorf("wacli accounts add: %s", strings.TrimSpace(string(out)))
+		return fail("wacli accounts add: " + strings.TrimSpace(string(out)))
 	}
 	// A shop needs no chat history, so the phone's history bootstrap is kept tiny: linking finishes sooner.
-	c := w.cmd(ctx, "auth", "--qr-format", "text", "--events", "--idle-exit", "10s", "--history-days", "1", "--history-max-per-chat", "1")
-	stderr, _ := c.StderrPipe()
+	args := []string{"auth", "--qr-format", "text"}
+	if phone != "" {
+		args = []string{"auth", "--phone", phone}
+	}
+	args = append(args, "--events", "--idle-exit", "10s", "--history-days", "1", "--history-max-per-chat", "1")
+	lctx, cancel := context.WithCancel(ctx)
+	w.mu.Lock()
+	w.unlink = cancel
+	w.mu.Unlock()
+	c := w.cmd(lctx, args...)
+	w.logf("run: %s", logArgs(c.Args))
+	stderr, err := c.StderrPipe()
+	if err != nil {
+		return fail("could not start wacli: " + err.Error())
+	}
 	c.Stdout = io.Discard
 	if err := c.Start(); err != nil {
-		w.mu.Lock()
-		w.pairing = false
-		w.mu.Unlock()
-		return err
+		return fail("could not start wacli: " + err.Error())
 	}
 	w.set("", "starting the link")
 	// WhatsApp sends a new code about every 20 s until the phone scans one. When the codes stop
 	// and auth is still running, the phone has scanned it and the link is finishing.
 	var quiet *time.Timer
 	go func() {
-		drainEvents(stderr, func(ev string, data map[string]any) {
+		var lastErr string
+		scanned := func() {
+			if quiet != nil {
+				quiet.Stop()
+			}
+			quiet = time.AfterFunc(qrQuiet, func() {
+				w.mu.Lock()
+				still := w.pairing
+				w.mu.Unlock()
+				if still {
+					w.set("", "Linked. Finishing setup, this can take a minute...")
+				}
+			})
+		}
+		drainLines(stderr, func(ev string, data map[string]any, raw string) {
 			switch ev {
+			case "":
+				w.logf("wacli: %s", raw)
 			case "qr_code":
+				w.logf("wacli event qr_code")
 				if code, _ := data["code"].(string); code != "" {
 					w.set(code, "scan the code with the phone")
-					if quiet != nil {
-						quiet.Stop()
-					}
-					quiet = time.AfterFunc(qrQuiet, func() {
-						w.mu.Lock()
-						still := w.pairing
-						w.mu.Unlock()
-						if still {
-							w.set("", "Linked. Finishing setup, this can take a minute...")
-						}
-					})
+					scanned()
 				}
-			case "error":
-				w.set("", fmt.Sprintf("link failed: %v", data["message"]))
+			case "pair_code":
+				w.logf("wacli event pair_code")
+				if code, _ := data["code"].(string); code != "" {
+					w.mu.Lock()
+					w.code, w.status = code, "enter the code on the phone"
+					w.mu.Unlock()
+					scanned()
+				}
+			case "error", "warning":
+				msg := fmt.Sprint(data["message"])
+				w.logf("wacli event %s: %s", ev, msg)
+				if ev == "error" {
+					lastErr = msg
+					w.set("", "link failed: "+linkReason(msg))
+				}
+			default:
+				w.logf("wacli event %s", ev)
 			}
 		})
 		err := c.Wait()
 		if quiet != nil {
 			quiet.Stop()
 		}
+		replaced := lctx.Err() != nil && ctx.Err() == nil
+		cancel()
 		w.mu.Lock()
 		w.pairing = false
+		w.unlink = nil
+		w.code = ""
 		w.mu.Unlock()
-		if err != nil {
-			w.set("", "link did not finish; try again")
+		if replaced {
+			w.logf("wacli stopped: a new link replaced this one")
+			return
+		}
+		code := 0
+		if c.ProcessState != nil {
+			code = c.ProcessState.ExitCode()
+		}
+		if err != nil || lastErr != "" {
+			reason := "link did not finish; try again"
+			if lastErr != "" {
+				reason = "link failed: " + linkReason(lastErr)
+			}
+			w.set("", reason)
+			w.logf("wacli exited (code %d, %v); shown to the owner: %s", code, err, reason)
 			return
 		}
 		w.set("", "linked")
+		w.logf("wacli exited (code 0): linked")
 		w.startFollower()
 	}()
 	return nil
+}
+
+// linkReason turns a wacli error into words for the owner (the full text is in the log).
+func linkReason(msg string) string {
+	switch {
+	case strings.Contains(msg, "x509") || strings.Contains(msg, "certificate"):
+		return "this device cannot check WhatsApp's security certificate (" + msg + ")"
+	case strings.Contains(msg, "no such host") || strings.Contains(msg, "dial"):
+		return "cannot reach WhatsApp; check the internet connection (" + msg + ")"
+	}
+	return msg
+}
+
+func (w *Wacli) logf(format string, args ...any) {
+	log.Printf("whatsapp %s: %s", w.Acct, fmt.Sprintf(format, args...))
+}
+
+// logArgs is a wacli command line for the log: the program's file name, and no secrets.
+func logArgs(args []string) string {
+	out := make([]string, len(args))
+	copy(out, args)
+	if len(out) > 0 {
+		out[0] = filepath.Base(out[0])
+	}
+	for i := 1; i < len(out); i++ {
+		if out[i-1] == "--webhook-secret" {
+			out[i] = "<secret>"
+		}
+	}
+	return strings.Join(out, " ")
+}
+
+// drainLines is drainEvents that also hands over lines that are not events (ev ""), such as Go panics.
+func drainLines(r io.Reader, f func(event string, data map[string]any, raw string)) {
+	sc := bufio.NewScanner(r)
+	sc.Buffer(make([]byte, 64<<10), 1<<20)
+	for sc.Scan() {
+		var e struct {
+			Event string         `json:"event"`
+			Data  map[string]any `json:"data"`
+		}
+		line := strings.TrimSpace(sc.Text())
+		if line == "" {
+			continue
+		}
+		if json.Unmarshal(sc.Bytes(), &e) == nil && e.Event != "" {
+			f(e.Event, e.Data, line)
+		} else {
+			f("", nil, line)
+		}
+	}
 }
 
 // qrQuiet is how long without a new code means the phone scanned the last one.

@@ -121,6 +121,25 @@ Not verified: wacli linking WhatsApp on Android (needs a real number), Telegram,
 - The Settings > Updates card (desktop updater) has no `android-arm64` entry, so it finds nothing on Android; the
   shell owns updates there. Hiding the card on Android is a small follow-up.
 
+## WhatsApp linking on Android (fixed 2026-11-29)
+"Link again" did nothing on the phone. Cause: wacli is a static Linux program and looks for TLS CA roots in Linux
+folders, which Android lacks, so `wacli auth` failed in about a second with "x509: certificate signed by unknown
+authority" before any QR code. The page then showed only "link did not finish; try again", and nothing was logged.
+Fix: the engine sets `SSL_CERT_DIR=/apex/com.android.conscrypt/cacerts:/system/etc/security/cacerts` (inherited by
+wacli and llama-server). On the emulator the QR code now appears in about 2 s.
+- Every link attempt is logged in ownshop.log: the button pressed, the wacli command (no secrets), each wacli event,
+  non-event stderr lines, the exit code and the reason shown to the owner. The real reason now stays on the page.
+- Engine log lines are mirrored to logcat: `adb logcat -s OwnShop`.
+- Settings > Diagnostics: the last 200 log lines (folder names replaced with <data>/<home>), Copy, Reload, and on
+  Android "Share logs" (share sheet).
+- Link with phone number: Settings > the WhatsApp number > type the number > "Link with phone number". It runs
+  `wacli auth --phone`, and the 8-character code (for example 7JVL-69CF on the emulator) shows on the page with where
+  to type it on the phone. A new link (either way) stops the one that is running.
+
+Phone test: Settings > Connect WhatsApp (or Link again): a QR code within a few seconds; or type the phone's number
+and "Link with phone number": a code; on the phone, WhatsApp > Linked devices > Link a device > Link with phone number
+instead, type it; the status becomes "linked", then "connected". If anything fails, Settings > Diagnostics > Share logs.
+
 ## Before release (owner actions, nothing was uploaded)
 1. Upload the model to `https://downloads.deemwar.com/ownshopai/models/qwen35-0.8b-q4km.gguf` (sha256
    `bd258782e35f7f458f8aced1adc053e6e92e89bc735ba3be89d38a06121dc517`, the default baked into the shell), or add an `android-arm64-model` entry.

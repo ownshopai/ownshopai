@@ -8,21 +8,38 @@ package main
 // reinstalling (the update replaces the engine, and with it the owner pages it serves).
 
 /*
+#cgo LDFLAGS: -llog
 #include <stdlib.h>
 extern void ownshop_busy(int on);
+extern void ownshop_logcat(const char *line);
 */
 import "C"
 
 import (
+	"bytes"
 	"crypto/rand"
 	"encoding/hex"
 	"fmt"
+	"io"
 	"log"
 	"net"
 	"os"
 	"path/filepath"
 	"sync"
+	"unsafe"
 )
+
+// logcat copies every engine log line to Android's log with tag OwnShop (adb logcat -s OwnShop).
+type logcat struct{}
+
+func (logcat) Write(p []byte) (int, error) {
+	for _, line := range bytes.Split(bytes.TrimRight(p, "\n"), []byte("\n")) {
+		cs := C.CString(string(line))
+		C.ownshop_logcat(cs)
+		C.free(unsafe.Pointer(cs))
+	}
+	return len(p), nil
+}
 
 var busy struct {
 	sync.Mutex
@@ -74,11 +91,19 @@ func engineStart(dataDir, helperDir, modelsDir string) (string, error) {
 	if os.Getenv("HOME") == "" {
 		os.Setenv("HOME", dataDir)
 	}
+	// The helpers are static Linux programs: they look for CA roots in Linux places, which Android does not
+	// have, and then every TLS connection fails ("x509: certificate signed by unknown authority"; WhatsApp
+	// linking did nothing). Point them, and this engine, at Android's own CA folders. Inherited by children.
+	if os.Getenv("SSL_CERT_DIR") == "" {
+		os.Setenv("SSL_CERT_DIR", "/apex/com.android.conscrypt/cacerts:/system/etc/security/cacerts")
+	}
 	if err := os.MkdirAll(dataDir, 0o700); err != nil {
 		return "", err
 	}
 	if f, err := os.OpenFile(filepath.Join(dataDir, "ownshop.log"), os.O_CREATE|os.O_APPEND|os.O_WRONLY, 0o600); err == nil {
-		setLogOutput(f)
+		setLogOutput(io.MultiWriter(f, logcat{}))
+	} else {
+		setLogOutput(logcat{})
 	}
 	// the same port every start when it is free (the page and the app's checks stay on one address), else any
 	ln, err := net.Listen("tcp", addrFor(defaultPort))

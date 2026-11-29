@@ -181,6 +181,13 @@ class MainActivity : Activity() {
         @android.webkit.JavascriptInterface fun unrestricted(): Boolean = this@MainActivity.unrestricted()
         @android.webkit.JavascriptInterface fun askUnrestricted() { ui.post { requestUnrestricted() } }
         @android.webkit.JavascriptInterface fun openBatterySettings() { ui.post { openBatteryPage() } }
+        @android.webkit.JavascriptInterface fun shareText(subject: String, text: String) {
+            ui.post {
+                val send = Intent(Intent.ACTION_SEND).setType("text/plain")
+                    .putExtra(Intent.EXTRA_SUBJECT, subject).putExtra(Intent.EXTRA_TEXT, text)
+                startActivity(Intent.createChooser(send, "Share logs"))
+            }
+        }
     }
 
     @Deprecated("framework callback")
