@@ -447,12 +447,17 @@ var addRe = regexp.MustCompile(`(?i)^\s*(?:please\s+)?add\s+(\d{1,2})\s*(?:x\s+|
 
 // addIntent reads "add <n> <name>" when every word of the name is in exactly one product's name.
 func (b *Bot) addIntent(text string) (Product, int, bool) {
-	m := addRe.FindStringSubmatch(text)
-	if m == nil {
+	var n int
+	var words []string
+	if m := addRe.FindStringSubmatch(text); m != nil {
+		n, _ = strconv.Atoi(m[1])
+		words = strings.Fields(strings.ToLower(strings.ReplaceAll(m[2], ",", " ")))
+	} else if q, w, ok := buyWords(text); ok {
+		// "I want 2 jars of coconut oil": a buying phrase, one quantity, words that fit one product
+		n, words = q, w
+	} else {
 		return Product{}, 0, false
 	}
-	n, _ := strconv.Atoi(m[1])
-	words := strings.Fields(strings.ToLower(strings.ReplaceAll(m[2], ",", " ")))
 	if n <= 0 || len(words) == 0 {
 		return Product{}, 0, false
 	}
@@ -736,6 +741,11 @@ func (b *Bot) add(c Customer, product, qty, text string) []Out {
 	}
 	p := ps[0]
 	n, err := strconv.Atoi(strings.TrimSpace(qty))
+	if q, ok := textQty(text); ok && q != n {
+		// the customer's own words win: "2 jars of honey" is 2 even when the model said 1
+		b.debug("quantity from the message: %d (model said %q)", q, qty)
+		n, err = q, nil
+	}
 	if err != nil || n <= 0 {
 		// The model sometimes drops the quantity; take the first number in the message, else 1.
 		n = 1
