@@ -18,7 +18,7 @@
 <ul class="menu w-full gap-1 p-0">{{range $p := .Nav}}<li><a href="/{{index $p 0}}"{{if eq (index $p 0) $.Page}} class="menu-active" aria-current="page"{{end}}>{{index $p 1}}</a></li>{{end}}</ul></nav></div>{{end}}
 </div></body></html>{{end}}
 
-{{define "folder"}}<span class="row folder mt-2"><button type="button" class="btn btn-outline btn-sm max-md:btn-md" onclick="ownFolder('open','{{.}}',this)">Open folder</button><button type="button" class="btn btn-outline btn-sm max-md:btn-md" onclick="ownFolder('path','{{.}}',this)">Copy folder path</button></span>{{end}}
+{{define "folder"}}{{if not android}}<span class="row folder mt-2"><button type="button" class="btn btn-outline btn-sm max-md:btn-md" onclick="ownFolder('open','{{.}}',this)">Open folder</button><button type="button" class="btn btn-outline btn-sm max-md:btn-md" onclick="ownFolder('path','{{.}}',this)">Copy folder path</button></span>{{end}}{{end}}
 
 {{define "steps"}}<div class="mb-5 md:hidden">{{range $i, $s := .Steps}}{{if eq (inc $i) $.Step}}<p class="mb-1.5 text-sm"><span class="muted">Step {{inc $i}} of {{len $.Steps}}</span> · <strong>{{$s.Label}}</strong></p>{{end}}{{end}}<progress class="progress h-1 w-full" value="{{.Step}}" max="{{len .Steps}}" aria-label="Setup progress"></progress></div>
 <nav class="stepsbar max-md:hidden" aria-label="Setup steps"><ul class="steps">{{range $i, $s := .Steps}}<li class="step{{if le (inc $i) $.Step}} step-neutral{{end}}"{{if eq (inc $i) $.Step}} aria-current="step"{{end}}>{{if and $s.Href (ne (inc $i) $.Step)}}<a href="{{$s.Href}}">{{$s.Label}}</a>{{else}}{{$s.Label}}{{end}}</li>{{end}}</ul></nav>{{end}}
@@ -335,7 +335,7 @@ document.getElementById('diag-reload').onclick=load;load()})();</script>
 <div class="card card-border bg-base-100 block p-4 md:p-5 mb-3.5"><p>This deletes everything in the shop: orders, customers, chats, bookings, products and services, photos, the payment QR and all settings. Then you set up a new shop from step 1.</p>
 <p class="muted">Kept: the shop's address on this computer (port), and WhatsApp and Telegram unless you tick the box below.</p></div>{{end}}
 <form class="card card-border bg-base-100 block p-4 md:p-5 mb-3.5" method="post" action="/start-over/{{.Kind}}">
-<p class="muted">A backup is written first, to the backups folder inside your OwnShop folder. {{template "folder" "backups"}}</p>
+<p class="muted">{{if android}}A backup is written first, inside the app.{{else}}A backup is written first, to the backups folder inside your OwnShop folder. {{template "folder" "backups"}}{{end}}</p>
 {{if eq .Kind "reset"}}<label class="choice"><input type="checkbox" name="disconnect" value="on"> Also disconnect WhatsApp and Telegram</label>{{end}}
 <label for="confirm">Type the shop name ({{.Shop}}) or CLEAR to confirm</label><input type="text" class="input" id="confirm" name="confirm" autocomplete="off" required autofocus>
 <p class="row"><button class="btn btn-primary">{{if eq .Kind "clear"}}Clear test data{{else}}Delete this shop{{end}}</button><a href="/settings">Cancel</a></p></form>
@@ -344,12 +344,12 @@ document.getElementById('diag-reload').onclick=load;load()})();</script>
 {{define "products"}}{{template "head" .}}
 <h1>{{if eq .Sells "services"}}Services{{else}}Products{{end}}</h1>
 {{if .Ignored}}<p class="warn alert alert-warning alert-soft">{{.Ignored}}</p>{{end}}
-<div class="card card-border bg-base-100 block p-4 md:p-5 mb-3.5"><p>Your file: <code>products.xlsx</code> in your OwnShop folder. {{template "folder" "data"}}</p>
+<div class="card card-border bg-base-100 block p-4 md:p-5 mb-3.5">{{if android}}<p>Your products come from an Excel file (.xlsx). To change them, upload a new file below.</p>{{else}}<p>Your file: <code>products.xlsx</code> in your OwnShop folder. {{template "folder" "data"}}</p>{{end}}
 {{if .File.Err}}<p class="warn alert alert-warning alert-soft">{{.File.Err}}</p>{{end}}
-<p class="muted">{{if .File.Loaded}}Read at {{.File.Loaded}}: {{plural .File.Products "row"}}, {{plural .File.FAQ "question"}}.{{else}}Not read yet.{{end}} Edit the file on your computer and save it; the shop reads it again by itself. Stock is written back into it after each order.</p>
-<form class="row" method="post" action="/products/reload"><button class="btn btn-primary">I updated my file</button></form>
+<p class="muted">{{if .File.Loaded}}Read at {{.File.Loaded}}: {{plural .File.Products "row"}}, {{plural .File.FAQ "question"}}.{{else}}Not read yet.{{end}}{{if not android}} Edit the file on your computer and save it; the shop reads it again by itself. Stock is written back into it after each order.{{end}}</p>
+{{if not android}}<form class="row" method="post" action="/products/reload"><button class="btn btn-primary">I updated my file</button></form>{{end}}
 <form class="row" method="post" action="/products/upload" enctype="multipart/form-data" style="margin-top:8px"><input type="file" class="file-input w-full max-w-sm" name="file" accept=".xlsx"><button class="btn btn-outline">Replace with another file</button></form></div>
-<div class="card card-border bg-base-100 block p-4 md:p-5 mb-3.5"><p class="muted">Photos: put a file named after the product ID in the images folder inside your OwnShop folder {{template "folder" "images"}} (for example <code>HONEY-01.jpg</code>), or upload one below. Customers see it when they search, add to their order, and on the invoice.</p>
+<div class="card card-border bg-base-100 block p-4 md:p-5 mb-3.5"><p class="muted">{{if android}}Photos: add one for each product below.{{else}}Photos: put a file named after the product ID in the images folder inside your OwnShop folder {{template "folder" "images"}} (for example <code>HONEY-01.jpg</code>), or upload one below.{{end}} Customers see it when they search, add to their order, and on the invoice.</p>
 <table class="table tcards"><tr><th>Photo</th><th>Name</th><th>Type</th><th>Price ({{.Cur}})</th><th>Stock</th></tr>
 {{range .Products}}<tr class="prow"><td class="photo">{{if index $.Photos .SKU}}<img src="/products/{{.SKU}}/photo" alt="" width="64" height="64">{{else}}<span class="nophoto muted">no photo</span>{{end}}
 <form method="post" action="/products/{{.SKU}}/photo" enctype="multipart/form-data"><label class="btn btn-ghost btn-xs max-md:btn-sm mt-1 px-1">{{if index $.Photos .SKU}}Change{{else}}Add photo{{end}}<input type="file" class="hidden" name="photo" accept=".jpg,.jpeg,.png,.webp" onchange="this.form.submit()" aria-label="Photo for {{.Name}}"></label></form></td>
@@ -362,7 +362,7 @@ document.getElementById('diag-reload').onclick=load;load()})();</script>
 {{define "orders"}}{{template "head" .}}
 <h1>{{if eq .Sells "services"}}Bookings{{else}}Orders{{end}}</h1>
 {{if .PubURL}}<p class="muted">Your public web chat: <a href="{{.PubURL}}" target="_blank" rel="noopener">{{.PubURL}}</a></p>{{end}}
-<p class="muted">Also in <code>orders.csv</code> in your OwnShop folder (opens in Excel), kept up to date. <a href="/orders.csv">Download</a> {{template "folder" "data"}}</p>
+{{if not android}}<p class="muted">Also in <code>orders.csv</code> in your OwnShop folder (opens in Excel), kept up to date. <a href="/orders.csv">Download</a> {{template "folder" "data"}}</p>{{end}}
 {{if eq .Sells "services"}}<div role="tablist" class="tabs tabs-box mb-4 w-fit max-w-full">{{range $t := (list "upcoming" "past" "cancelled")}}<a role="tab" href="/orders?show={{$t}}" class="tab min-h-11{{if eq $t $.Show}} tab-active{{end}}"{{if eq $t $.Show}} aria-selected="true"{{end}}>{{title $t}} <span class="ml-1.5 opacity-60">{{index $.Counts $t}}</span></a>{{end}}</div>
 {{range $o := .Orders}}{{template "booking" (dict "O" $o "D" $)}}{{else}}<div class="card card-border bg-base-100 block p-4 muted">No {{.Show}} bookings.</div>{{end}}
 {{if .Freed}}<h2>Cancelled, time still ahead</h2><div class="opacity-70">{{range $o := .Freed}}{{template "booking" (dict "O" $o "D" $)}}{{end}}</div>{{end}}
@@ -541,15 +541,15 @@ document.getElementById('login').onsubmit = async e => {
 #offline, #shopoff { display:none; background:#fff3cd; color:#5c4400; padding:8px 10px; border-radius:8px; margin-bottom:8px; }
 .hide { display:none !important; }
 </style></head>
-<body><header><strong>{{if .Shop}}{{.Shop}}{{else}}Shop chat{{end}}</strong><span class="muted" id="who"></span> <a href="#" id="notme" class="hide">Not you? Start again</a></header><main>
+<body><header><strong>{{if .Shop}}{{.Shop}}{{else}}Shop chat{{end}}</strong><span class="muted" id="who"></span> <a href="#" id="notme" class="hide">Not you? Start again</a><nav id="pubnav" class="hide" style="display:flex;gap:14px;margin-top:6px"><a href="/products">Products</a><a href="/orders">My orders</a><a href="/chat">Chat</a></nav></header><main>
 <div id="offline">You are offline. Messages will load again when you are back online.</div>
 <div id="shopoff" style="display:none">This shop is offline right now. It will reply when it is back.</div>
 <form class="card hide" id="signin" style="max-width:380px;margin:0 auto">
-<h1>Chat with us</h1><p class="muted">Type your phone number or email (one is enough) so the shop knows who you are. No password.</p>
+<h1>Sign up</h1><p class="muted">Type your phone number or email (one is enough) so the shop knows who you are. No password. Then see the products, your orders, and chat with the shop.</p>
 <label>Phone number</label><input type="tel" id="phone" autocomplete="tel" placeholder="+1 555 123 4567">
 <label>or email</label><input type="email" id="email" autocomplete="email" maxlength="254" placeholder="you@example.com">
 <label>Your name (optional)</label><input type="text" id="name" autocomplete="name" maxlength="60">
-<p><button>Start chatting</button></p><p class="muted" id="serr"></p>
+<p><button>Sign up</button></p><p class="muted" id="serr"></p>
 <p class="muted">The shop sees your name, number and email with your messages. This browser remembers you, so next time you go straight to the chat.</p>
 <p class="muted">Your messages go to {{if .Shop}}{{.Shop}}{{else}}this shop{{end}}. Privacy: {{if .PrivacyNote}}{{.PrivacyNote}} · {{end}}<a href="https://ownshopai.store/privacy/" target="_blank" rel="noopener">OwnShop AI privacy</a></p></form>
 <div class="wc hide" id="chat"><div class="wcmsgs" id="msgs"></div>
@@ -587,8 +587,10 @@ async function poll() {
 async function start() {
   let me;
   try { const r = await fetch('/api/me'); if (r.status === 503) { shopOff(true); setTimeout(start, 5000); return; } shopOff(false); me = await r.json(); online(true); } catch (e) { online(false); setTimeout(start, 3000); return; }
-  if (!me.signed_in) { show('signin', true); show('chat', false); show('notme', false); $('who').textContent = ''; if (timer) clearInterval(timer); return; }
-  $('who').textContent = ' ' + me.name; show('notme', true); show('signin', false); show('chat', true);
+  if (!me.signed_in) { show('signin', true); show('chat', false); show('notme', false); show('pubnav', false); $('who').textContent = ''; if (timer) clearInterval(timer); return; }
+  const next = new URLSearchParams(location.search).get('next');
+  if (next === '/products' || next === '/orders') { location.replace(next); return; }
+  $('who').textContent = ' ' + me.name; show('notme', true); show('pubnav', true); show('signin', false); show('chat', true);
   $('msgs').textContent = ''; last = 0; poll(); if (timer) clearInterval(timer); timer = setInterval(poll, 2000);
   pushButton();
 }
@@ -677,3 +679,28 @@ $('u-now').onclick=function(){OwnShopApp.updateNow()};
 $('u-dl').onclick=function(){OwnShopApp.downloadApp()};
 show();setInterval(show,1000)})();</script>
 {{template "foot" .}}{{end}}
+
+{{define "pubhead"}}<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>{{.Shop}} · {{.Title}}</title><link rel="stylesheet" href="/style.css"><meta name="theme-color" content="{{.Theme}}"><link rel="icon" href="/icon-192.png">
+<style>.pp{display:flex;gap:12px;align-items:flex-start}.pp img{width:72px;height:72px;object-fit:cover;border-radius:8px;flex:none}.pp .x{flex:1;min-width:0}</style></head>
+<body><header><strong>{{if .Shop}}{{.Shop}}{{else}}Shop{{end}}</strong><span class="muted"> {{.Me.Name}}</span>
+<nav style="display:flex;gap:14px;margin-top:6px"><a href="/products">Products</a><a href="/orders">My orders</a><a href="/chat">Chat</a></nav></header><main>
+<h1>{{.Title}}</h1>{{end}}
+
+{{define "pubproducts"}}{{template "pubhead" .}}
+{{range .Products}}<div class="card card-border bg-base-100 block p-4 mb-3"><div class="pp">{{if .Img}}<img src="/img/{{.SKU}}" alt="" loading="lazy">{{end}}<div class="x">
+<strong>{{.Name}}</strong> <span class="muted">{{$.Cur}} {{printf "%.2f" .Price}}{{if .Minutes}} · {{.Minutes}} min{{end}}</span>
+{{if .Description}}<p class="muted">{{.Description}}</p>{{end}}{{if .Out}}<p class="muted">Out of stock</p>{{end}}</div></div></div>
+{{else}}<p class="muted">No products yet.</p>{{end}}
+<p><a class="btn btn-primary" href="/chat">Order in the chat</a></p>
+<p class="muted">To order, tell the shop in the chat what you want; it answers right away.</p>
+</main></body></html>{{end}}
+
+{{define "puborders"}}{{template "pubhead" .}}
+{{range .Orders}}<div class="card card-border bg-base-100 block p-4 mb-3"><div class="row"><strong>{{if .BookAt}}Booking{{else}}Order{{end}} {{.ID}}</strong><span class="badge badge-ghost h-auto min-h-6">{{.StatusLabel}}</span></div>
+<p class="muted">{{.Created}}{{if .BookAt}} · {{.BookAt}}{{end}}</p>
+{{range .Items}}<div>{{.Qty}} × {{.Name}} <span class="muted">{{$.Cur}} {{printf "%.2f" .Price}}</span></div>{{end}}
+<p><strong>Total {{$.Cur}} {{printf "%.2f" .Total}}</strong></p></div>
+{{else}}<p class="muted">No orders yet. <a href="/chat">Order in the chat</a>.</p>{{end}}
+</main></body></html>{{end}}

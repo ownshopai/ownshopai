@@ -203,4 +203,9 @@ func TestAndroidUpdatesPage(t *testing.T) {
 	if s := get("/settings").Body.String(); strings.Contains(s, "/update/check") || !strings.Contains(s, "/updates") {
 		t.Fatal("settings on Android should link to /updates, not the desktop updater")
 	}
+	for _, p := range []string{"/orders", "/products"} {
+		if s := get(p).Body.String(); !strings.Contains(s, "<h1>") || strings.Contains(s, "Open folder") || strings.Contains(s, "OwnShop folder") {
+			t.Fatalf("%s on Android shows desktop folder hints", p)
+		}
+	}
 }

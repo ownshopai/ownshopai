@@ -85,8 +85,9 @@ func TestPublicListenerServesOnlyCustomerRoutes(t *testing.T) {
 		h.ServeHTTP(rr, req)
 		return rr
 	}
-	for _, p := range []string{"/orders", "/settings", "/users", "/products", "/chats", "/webchat", "/orders.csv", "/setup/1",
+	for _, p := range []string{"/settings", "/users", "/chats", "/webchat", "/orders.csv", "/setup/1",
 		"/payment-qr", "/.well-known/ucp", "/ucp/mcp", "/health", "/start-over/reset", "/channels/website/qr.png", "/website/linked", "/calendar"} {
+		// (/products and /orders on the public link are the customer's own pages: pubshop_test.go)
 		if rr := get(p, testHost); rr.Code != 404 {
 			t.Errorf("%s on the public link: %d, want 404", p, rr.Code)
 		}

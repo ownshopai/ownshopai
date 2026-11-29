@@ -77,7 +77,7 @@ func TestRelayCarriesTheCustomerChatOnly(t *testing.T) {
 	}
 	res := visit(t, srv, "GET", "/", "", "")
 	b, _ := io.ReadAll(res.Body)
-	if res.StatusCode != 200 || !bytes.Contains(b, []byte("Chat with us")) {
+	if res.StatusCode != 200 || !bytes.Contains(b, []byte("Sign up")) {
 		t.Fatalf("chat page through the relay: %d", res.StatusCode)
 	}
 	// sign in and send a message end to end
@@ -105,7 +105,7 @@ func TestRelayCarriesTheCustomerChatOnly(t *testing.T) {
 		t.Fatalf("message not stored: %d", n)
 	}
 	// owner routes do not exist through the relay
-	for _, p := range []string{"/orders", "/settings", "/users", "/faq", "/products", "/chats", "/webchat", "/relay/status",
+	for _, p := range []string{"/settings", "/users", "/faq", "/chats", "/webchat", "/relay/status",
 		"/channels/website/qr.png", "/website/linked", "/start-over/reset"} {
 		if res := visit(t, srv, "GET", p, "", ""); res.StatusCode != 404 {
 			t.Errorf("%s through the relay: %d, want 404", p, res.StatusCode)
@@ -195,7 +195,7 @@ func TestPublicListenerOnPort(t *testing.T) {
 		res.Body.Close()
 		return res.StatusCode
 	}
-	for _, p := range []string{"/orders", "/settings", "/users", "/faq", "/products", "/chats", "/webchat", "/relay/status"} {
+	for _, p := range []string{"/settings", "/users", "/faq", "/chats", "/webchat", "/relay/status"} {
 		if c := get(p); c != 404 {
 			t.Errorf("%s on the public port: %d", p, c)
 		}

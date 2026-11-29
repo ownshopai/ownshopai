@@ -22,16 +22,17 @@ import (
 var webFS embed.FS
 
 var pages = template.Must(template.New("").Funcs(template.FuncMap{
-	"money":  func(v float64) string { return fmt.Sprintf("%.2f", v) },
-	"label":  func(s string) string { return statusLabel[s] },
-	"steps":  func() []string { return []string{StPaid, StPacked, StShipped, StDone} },
-	"split":  strings.Fields,
-	"inc":    func(i int) int { return i + 1 },
-	"dash":   func(s string) string { return strings.ReplaceAll(s, "-", " ") },
-	"title":  func(s string) string { return strings.ToUpper(s[:1]) + s[1:] },
-	"mulf":   func(q int, p float64) float64 { return float64(q) * p },
-	"plural": plural,
-	"list":   func(v ...string) []string { return v },
+	"money":   func(v float64) string { return fmt.Sprintf("%.2f", v) },
+	"android": onAndroid, // inside the Android app: no folders to open, no files on a computer
+	"label":   func(s string) string { return statusLabel[s] },
+	"steps":   func() []string { return []string{StPaid, StPacked, StShipped, StDone} },
+	"split":   strings.Fields,
+	"inc":     func(i int) int { return i + 1 },
+	"dash":    func(s string) string { return strings.ReplaceAll(s, "-", " ") },
+	"title":   func(s string) string { return strings.ToUpper(s[:1]) + s[1:] },
+	"mulf":    func(q int, p float64) float64 { return float64(q) * p },
+	"plural":  plural,
+	"list":    func(v ...string) []string { return v },
 	"dict": func(kv ...any) map[string]any {
 		m := map[string]any{}
 		for i := 0; i+1 < len(kv); i += 2 {

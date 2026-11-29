@@ -468,6 +468,7 @@ func (p *pubSite) Handler() http.Handler {
 	m := http.NewServeMux()
 	g := p.guard
 	m.HandleFunc("GET /{$}", g(p.page))
+	p.shopRoutes(m)
 	m.HandleFunc("GET /style.css", g(func(w http.ResponseWriter, r *http.Request) {
 		b, _ := webFS.ReadFile("web/style.css")
 		w.Header().Set("Content-Type", "text/css")
