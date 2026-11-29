@@ -7,6 +7,7 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"errors"
+	"html/template"
 	"log"
 	"net"
 	"net/http"
@@ -218,7 +219,12 @@ func (s *Store) pubPhones() map[string]string {
 }
 
 func (s *Store) addPubMsg(user int64, dir, text, image string) int64 {
-	res, err := s.DB.Exec(`INSERT INTO pub_messages(user_id, ts, direction, text, image) VALUES (?,?,?,?,?)`, user, now(), dir, text, image)
+	return s.addPubMsgCID(user, dir, text, image, "")
+}
+
+// addPubMsgCID stores a message with the browser's message id; 0 when that id was taken before (a retry).
+func (s *Store) addPubMsgCID(user int64, dir, text, image, cid string) int64 {
+	res, err := s.DB.Exec(`INSERT INTO pub_messages(user_id, ts, direction, text, image, cid) VALUES (?,?,?,?,?,?)`, user, now(), dir, text, image, cid)
 	if err != nil {
 		return 0
 	}
@@ -227,7 +233,7 @@ func (s *Store) addPubMsg(user int64, dir, text, image string) int64 {
 }
 
 func (s *Store) pubMsgs(user, after int64) ([]WebMsg, error) {
-	rows, err := s.DB.Query(`SELECT id, ts, direction, text, image FROM pub_messages WHERE user_id=? AND id>? ORDER BY id LIMIT 500`, user, after)
+	rows, err := s.DB.Query(`SELECT id, ts, direction, text, image, cid FROM pub_messages WHERE user_id=? AND id>? ORDER BY id LIMIT 500`, user, after)
 	if err != nil {
 		return nil, err
 	}
@@ -235,7 +241,7 @@ func (s *Store) pubMsgs(user, after int64) ([]WebMsg, error) {
 	out := []WebMsg{}
 	for rows.Next() {
 		var m WebMsg
-		rows.Scan(&m.ID, &m.TS, &m.Direction, &m.Text, &m.path)
+		rows.Scan(&m.ID, &m.TS, &m.Direction, &m.Text, &m.path, &m.CID)
 		if m.path != "" {
 			m.Image = "/api/image/" + strconv.FormatInt(m.ID, 10)
 		}
@@ -282,16 +288,24 @@ func (p *PubChat) deliver(to, text, image string) error {
 func (p *PubChat) Send(to, text string) error               { return p.deliver(to, text, "") }
 func (p *PubChat) SendImage(to, path, caption string) error { return p.deliver(to, caption, path) }
 
-func (p *PubChat) Receive(u PubUser, text string) {
+func (p *PubChat) Receive(u PubUser, text string) { p.ReceiveCID(u, text, "") }
+
+// ReceiveCID takes a customer message once per browser message id: a repeat of the same id (the browser's
+// outbox retrying, or the link service replaying its offline queue) returns false and does nothing, so a
+// retried message never makes a second reply or a second order.
+func (p *PubChat) ReceiveCID(u PubUser, text, cid string) bool {
 	in := Inbound{Channel: pubChannel, Account: pubAccount, SenderID: strconv.FormatInt(u.ID, 10), Phone: u.Key(),
 		Name: u.Name, Text: strings.TrimSpace(text), Time: time.Now()}
-	p.S.addPubMsg(u.ID, "in", in.Text, "")
+	if p.S.addPubMsgCID(u.ID, "in", in.Text, "", cid) == 0 {
+		return false
+	}
 	p.mu.Lock()
 	on := p.on
 	p.mu.Unlock()
 	if on != nil {
 		go on(in)
 	}
+	return true
 }
 
 // ---- rate limits ----
@@ -528,13 +542,13 @@ func (p *pubSite) Handler() http.Handler {
 		p.a.S.DB.Exec(`DELETE FROM push_subs WHERE endpoint=? AND user_id=?`, body.Endpoint, u.ID)
 		jsonOut(w, 200, map[string]any{"ok": true})
 	})))
-	return m
+	return edgeCacheable(m)
 }
 
 func (p *pubSite) page(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Content-Security-Policy", "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; frame-ancestors 'none'")
 	u, _ := p.user(r)
-	p.a.page(w, "pubchat", map[string]any{"Theme": pubTheme, "PrivacyNote": p.a.S.Get("privacy_note"), "Me": u})
+	p.a.page(w, "pubchat", map[string]any{"Theme": pubTheme, "PrivacyNote": p.a.S.Get("privacy_note"), "Me": u, "Outbox": template.JS(outboxJS)})
 }
 
 func (p *pubSite) signin(w http.ResponseWriter, r *http.Request) {
@@ -562,13 +576,27 @@ func (p *pubSite) signin(w http.ResponseWriter, r *http.Request) {
 }
 
 func (p *pubSite) send(w http.ResponseWriter, r *http.Request, u PubUser) {
-	if !p.msgBrowser.allow(u.Key()) || !p.msgIP.allow(clientIP(r)) {
+	// X-Ownshop-Replay: the link service delivering messages it queued while the shop was offline, in order
+	// and back to back; it has its own limits and strips this header from visitors' requests.
+	replay := r.Header.Get("X-Ownshop-Replay") == "1"
+	if !replay && (!p.msgBrowser.allow(u.Key()) || !p.msgIP.allow(clientIP(r))) {
 		jsonOut(w, 429, map[string]any{"error": "You are sending very fast. Wait a moment."})
 		return
 	}
-	var body struct{ Text string }
+	var body struct {
+		Text string
+		Cid  string
+	}
 	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
 		jsonOut(w, 400, map[string]any{"error": "bad JSON"})
+		return
+	}
+	if body.Cid != "" && !validCID(body.Cid) {
+		jsonOut(w, 400, map[string]any{"error": "bad message id"})
+		return
+	}
+	if body.Cid != "" && p.a.S.hasPubCID(u.ID, body.Cid) {
+		jsonOut(w, 200, map[string]any{"ok": true, "duplicate": true, "cid": body.Cid})
 		return
 	}
 	text := strings.TrimSpace(body.Text)
@@ -590,8 +618,11 @@ func (p *pubSite) send(w http.ResponseWriter, r *http.Request, u PubUser) {
 		return
 	}
 	p.a.S.touchPubUser(u.ID)
-	pc.Receive(u, text)
-	jsonOut(w, 200, map[string]any{"ok": true})
+	if !pc.ReceiveCID(u, text, body.Cid) {
+		jsonOut(w, 200, map[string]any{"ok": true, "duplicate": true, "cid": body.Cid})
+		return
+	}
+	jsonOut(w, 200, map[string]any{"ok": true, "cid": body.Cid})
 }
 
 // listenPublic opens the public listener on 127.0.0.1, from port 2008 up.

@@ -131,9 +131,11 @@ func openShop(o ShopOptions) (*Shop, error) {
 		stopLink = app.startWebsite(tcpPort(o.Listener))
 	}
 	go linkHeartbeat(ctx, s, app.Links)
+	stopUptime := startUptime(ctx, o.Dir)
 	sh := &Shop{app: app, ln: o.Listener, srv: &http.Server{Handler: tokenGate(o.Token, app.Routes())}}
 	// stop the channels, the model (llama-server child), the relay, the page, then close the database
 	sh.stop = func() {
+		stopUptime()
 		cancel()
 		hub.Close()
 		stopModel()

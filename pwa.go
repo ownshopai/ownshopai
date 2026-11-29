@@ -167,22 +167,32 @@ func (p *pubSite) manifest(w http.ResponseWriter, r *http.Request) {
 }
 
 // swVersion changes with each release so the browser picks up a new app shell.
-const swVersion = "ownshop-pub-v1"
+const swVersion = "ownshop-pub-v2"
 
+// The service worker: the app shell (shop, chat and product pages, style, icons) for offline use, the
+// outbox sent with Background Sync (so queued messages go even after the tab is closed), and push.
 const serviceWorker = `const C = '` + swVersion + `';
-const SHELL = ['/', '/style.css', '/manifest.webmanifest', '/icon-192.png', '/icon-512.png'];
-self.addEventListener('install', e => { e.waitUntil(caches.open(C).then(c => c.addAll(SHELL)).then(() => self.skipWaiting())); });
+` + outboxJS + `
+const SHELL = ['/', '/chat', '/products', '/style.css', '/manifest.webmanifest', '/icon-192.png', '/icon-512.png'];
+self.addEventListener('install', e => { e.waitUntil(caches.open(C).then(c => Promise.all(SHELL.map(u => c.add(u).catch(() => {})))).then(() => self.skipWaiting())); });
 self.addEventListener('activate', e => { e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== C).map(k => caches.delete(k)))).then(() => self.clients.claim())); });
 self.addEventListener('fetch', e => {
   const u = new URL(e.request.url);
   if (e.request.method !== 'GET' || u.origin !== location.origin || u.pathname.startsWith('/api/')) return;
-  // network first, so the shop is always fresh; the cached shell when offline
+  // network first, so the shop is always fresh; the cached copy when offline
   e.respondWith(fetch(e.request).then(r => { if (r.ok) { const cp = r.clone(); caches.open(C).then(c => c.put(e.request, cp)); } return r; })
-    .catch(() => caches.match(e.request).then(m => m || caches.match('/'))));
+    .catch(() => caches.match(e.request, {ignoreSearch: true}).then(m => m || caches.match(e.request.mode === 'navigate' ? '/chat' : '/'))));
 });
+function tell() { return self.clients.matchAll({type: 'window'}).then(ws => ws.forEach(w => w.postMessage('outbox'))); }
+self.addEventListener('sync', e => {
+  if (e.tag !== 'outbox') return;
+  // a rejected promise makes the browser try the sync again later, with its own backoff
+  e.waitUntil(OB.flush().then(s => tell().then(() => { if (s === 'offline') throw new Error('shop offline'); })));
+});
+self.addEventListener('message', e => { if (e.data === 'flush') e.waitUntil(OB.flush().then(tell)); });
 self.addEventListener('push', e => {
   let d = {}; try { d = e.data.json(); } catch (_) {}
-  e.waitUntil(self.registration.showNotification(d.title || 'New message', {body: d.body || '', icon: '/icon-192.png', badge: '/icon-192.png', tag: 'shop-reply'}));
+  e.waitUntil(Promise.all([self.registration.showNotification(d.title || 'New message', {body: d.body || '', icon: '/icon-192.png', badge: '/icon-192.png', tag: 'shop-reply'}), OB.flush().then(tell)]));
 });
 self.addEventListener('notificationclick', e => {
   e.notification.close();

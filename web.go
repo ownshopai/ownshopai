@@ -497,7 +497,7 @@ func (a *App) products(w http.ResponseWriter, r *http.Request) {
 var settingKeys = []string{"shop_name", "address", "currency", "receipt_footer", "daily_send_cap", "pay_link", "sells", "ucp_enabled", "privacy_note"}
 
 func (a *App) settings(w http.ResponseWriter, r *http.Request) {
-	d := map[string]any{"V": a.values(append(settingKeys, "qr_path", "upi_id", "upi_name", "pay_note")...), "H": a.hoursForm(), "Msg": r.URL.Query().Get("msg"), "Ret": "settings", "Refresh": a.pairing(), "Pay": a.payForm(r.URL.Query().Get("pay"), false)}
+	d := map[string]any{"V": a.values(append(settingKeys, "qr_path", "upi_id", "upi_name", "pay_note")...), "H": a.hoursForm(), "Msg": r.URL.Query().Get("msg"), "Ret": "settings", "Refresh": a.pairing(), "Pay": a.payForm(r.URL.Query().Get("pay"), false), "Uptime": uptimeText()}
 	a.channelData(d)
 	uv := theUpdater.view()
 	d["Upd"] = uv
@@ -972,5 +972,5 @@ func (a *App) updatesPage(w http.ResponseWriter, r *http.Request) {
 		http.Redirect(w, r, "/settings#updates", http.StatusSeeOther)
 		return
 	}
-	a.page(w, "updates", nil)
+	a.page(w, "updates", map[string]any{"Uptime": uptimeText()})
 }

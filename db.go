@@ -113,6 +113,9 @@ func OpenStore(path string) (*Store, error) {
 		`ALTER TABLE orders ADD COLUMN ucp_email TEXT NOT NULL DEFAULT ''`,
 		// A blocked customer gets no reply on any channel (Users page).
 		`ALTER TABLE customers ADD COLUMN blocked INTEGER NOT NULL DEFAULT 0`,
+		// The browser's own id for a chat message: a message retried (offline outbox, relay queue) is taken once.
+		`ALTER TABLE pub_messages ADD COLUMN cid TEXT NOT NULL DEFAULT ''`,
+		`CREATE UNIQUE INDEX IF NOT EXISTS pub_messages_cid ON pub_messages(user_id, cid) WHERE cid <> ''`,
 	} {
 		db.Exec(q) // fails harmlessly when the column exists
 	}

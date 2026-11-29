@@ -299,7 +299,7 @@ document.getElementById('svcs').addEventListener('click',function(e){if(e.target
 function show(){var ok=OwnShopApp.unrestricted();s.innerHTML=ok?'<b>On:</b> battery optimisation is off for OwnShop AI.':'<b>Off:</b> the phone may stop the shop to save battery.';b.hidden=ok}
 b.onclick=function(){OwnShopApp.askUnrestricted()};d.hidden=false;show();document.addEventListener('visibilitychange',show)})();</script>
 <h2 id="diagnostics">Diagnostics</h2>
-<div class="card card-border bg-base-100 block p-4 md:p-5 mb-3.5"><p class="muted">The last 200 lines of the shop's log, for support. Folder names are hidden.</p>
+<div class="card card-border bg-base-100 block p-4 md:p-5 mb-3.5">{{if .Uptime}}<p id="uptime"><b>{{.Uptime}}</b></p>{{end}}<p class="muted">The last 200 lines of the shop's log, for support. Folder names are hidden.</p>
 <pre id="diag-log" style="max-height:20em;overflow:auto;white-space:pre-wrap;font-size:.8em">Loading...</pre>
 <div class="row"><button type="button" class="btn btn-primary" id="diag-copy">Copy</button><button type="button" class="btn btn-outline" id="diag-share" hidden>Share logs</button><button type="button" class="btn btn-outline" id="diag-reload">Reload</button></div></div>
 <script>(function(){var p=document.getElementById('diag-log'),c=document.getElementById('diag-copy'),s=document.getElementById('diag-share');
@@ -567,38 +567,84 @@ document.getElementById('login').onsubmit = async e => {
 <script>
 const $ = id => document.getElementById(id);
 function pubSigned(on) { document.querySelectorAll('.pub-signed').forEach(e => e.classList.toggle('hidden', !on)); document.querySelectorAll('.pub-anon').forEach(e => e.classList.toggle('hidden', on)); }
-let last = 0, timer = null;
+{{.Outbox}}
+let last = 0, timer = null, msgs = [], box = [], back = 2000, retry = null, signed = false;
 function post(u, b) { return fetch(u, {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify(b), credentials:'same-origin'}); }
 function show(id, on) { $(id).classList.toggle('hide', !on); }
-function add(m) {
+const LABEL = {queued:'Waiting to send', relay:'Queued: delivered when the shop is back', sent:'Delivered', failed:'Not sent'};
+function bubble(m, label) {
   const d = document.createElement('div'); d.className = 'b ' + m.direction;
   if (m.image) { const i = document.createElement('img'); i.src = m.image; i.alt = 'image'; i.onload = () => { $('msgs').scrollTop = $('msgs').scrollHeight; }; d.appendChild(i); }
   if (m.text) d.appendChild(document.createTextNode(m.text));
-  const s = document.createElement('small'); s.textContent = m.ts; d.appendChild(s);
-  $('msgs').appendChild(d); $('msgs').scrollTop = $('msgs').scrollHeight;
+  const s = document.createElement('small'); s.textContent = label || m.ts; d.appendChild(s);
+  return d;
+}
+// The chat: the shop's messages, then what this browser still has in its outbox (with its state).
+function render() {
+  const el = $('msgs'), end = el.scrollHeight - el.scrollTop - el.clientHeight < 40;
+  el.textContent = '';
+  for (const m of msgs) el.appendChild(bubble(m));
+  for (const o of box) el.appendChild(bubble({direction:'in', text:o.text}, o.state === 'failed' ? 'Not sent: ' + (o.error || '') : LABEL[o.state]));
+  if (end || box.length) el.scrollTop = el.scrollHeight;
+}
+async function loadBox() {
+  try { box = await OB.all(); } catch (e) { box = []; }
+  const seen = new Set(msgs.filter(m => m.cid).map(m => m.cid));
+  for (const o of box.filter(o => seen.has(o.cid))) await OB.del(o.cid);
+  box = box.filter(o => !seen.has(o.cid));
+  render();
 }
 function online(on) { $('offline').style.display = on ? 'none' : 'block'; if (!on) shopOff(false); }
-// 503 (or {error:"shop_offline"}) comes from the link service while the shop's computer or phone is not connected.
+// 503 comes from the link service while the shop's computer or phone is not connected.
 function shopOff(on) { $('shopoff').style.display = on ? 'block' : 'none'; }
+function keep() { try { localStorage.setItem('pubmsgs', JSON.stringify(msgs.slice(-100))); } catch (e) {} }
 async function poll() {
   try {
     const r = await fetch('/api/messages?after=' + last);
-    if (r.status === 401) { start(); return; }
+    if (r.status === 401) { localStorage.removeItem('pubme'); start(); return; }
     if (r.status === 503) { shopOff(true); return; }
     shopOff(false);
     const j = await r.json();
-    for (const m of j.messages) { add(m); last = m.id; }
+    if (j.messages.length) { for (const m of j.messages) { if (!msgs.some(x => x.id === m.id)) msgs.push(m); last = m.id; } keep(); }
     online(true); $('err').textContent = '';
+    if (box.some(o => o.state !== 'failed')) flush(); else loadBox();
   } catch (e) { online(false); }
 }
+// Send what is in the outbox, oldest first; on no network or a closed shop try again later (2 s doubling to 60 s).
+// The service worker does the same with Background Sync, so messages also go after the tab is closed.
+async function flush() {
+  clearTimeout(retry);
+  const s = await OB.flush();
+  await loadBox();
+  if (s === 'offline') { retry = setTimeout(flush, back); back = Math.min(back * 2, 60000); }
+  else if (s === 'signin') start();
+  else { back = 2000; if (s === 'done' && box.some(o => o.state === 'sent')) setTimeout(poll, 300); }
+}
+async function wakeSW() {
+  if (!('serviceWorker' in navigator)) return;
+  try { const reg = await navigator.serviceWorker.ready; if (reg.sync) await reg.sync.register('outbox'); } catch (e) {}
+}
+function openChat(name) {
+  $('who').textContent = name; show('wholine', true); pubSigned(true); show('signin', false); show('chat', true);
+}
 async function start() {
-  let me;
-  try { const r = await fetch('/api/me'); if (r.status === 503) { shopOff(true); setTimeout(start, 5000); return; } shopOff(false); me = await r.json(); online(true); } catch (e) { online(false); setTimeout(start, 3000); return; }
-  if (!me.signed_in) { show('signin', true); show('chat', false); show('wholine', false); pubSigned(false); $('who').textContent = ''; if (timer) clearInterval(timer); return; }
+  let me = null, cached = null;
+  try { cached = JSON.parse(localStorage.getItem('pubme') || 'null'); } catch (e) {}
+  try {
+    const r = await fetch('/api/me');
+    if (r.status === 503) shopOff(true); else { me = await r.json(); online(true); if (me.offline) { shopOff(true); me = null; } else shopOff(false); }
+  } catch (e) { online(false); }
+  if (!me) {
+    // offline (no network, or the shop is closed): a browser that signed up before keeps its chat and outbox
+    if (cached) { openChat(cached.name); try { msgs = JSON.parse(localStorage.getItem('pubmsgs') || '[]'); } catch (e) { msgs = []; } last = msgs.length ? msgs[msgs.length - 1].id : 0; loadBox(); }
+    setTimeout(start, 5000); return;
+  }
+  if (!me.signed_in) { localStorage.removeItem('pubme'); show('signin', true); show('chat', false); show('wholine', false); pubSigned(false); $('who').textContent = ''; if (timer) clearInterval(timer); return; }
+  localStorage.setItem('pubme', JSON.stringify({name: me.name}));
   const next = new URLSearchParams(location.search).get('next');
   if (next === '/' || next === '/products' || next === '/orders') { location.replace(next); return; }
-  $('who').textContent = me.name; show('wholine', true); pubSigned(true); show('signin', false); show('chat', true);
-  $('msgs').textContent = ''; last = 0; poll(); if (timer) clearInterval(timer); timer = setInterval(poll, 2000);
+  openChat(me.name); signed = true;
+  msgs = []; last = 0; await poll(); flush(); if (timer) clearInterval(timer); timer = setInterval(poll, 2000);
   pushButton();
 }
 $('signin').onsubmit = async e => {
@@ -611,12 +657,17 @@ $('signin').onsubmit = async e => {
     start();
   } catch (e) { $('serr').textContent = 'You are offline.'; }
 };
+function newCid() { const a = new Uint8Array(12); crypto.getRandomValues(a); return 'c' + Date.now().toString(36) + '-' + Array.from(a, b => b.toString(16).padStart(2, '0')).join(''); }
 $('f').onsubmit = async e => {
   e.preventDefault(); const t = $('t'); const v = t.value.trim(); if (!v) return;
-  try { const r = await post('/api/send', {text:v}); if (r.status === 503) { shopOff(true); $('err').textContent = 'This shop is offline right now. Your message was not sent; try again in a little while.'; return; } if (!r.ok) { $('err').textContent = (await r.json()).error; return; } t.value = ''; poll(); }
-  catch (e) { online(false); }
+  if (v.length > 1000) { $('err').textContent = 'That message is too long (up to 1000 characters).'; return; }
+  t.value = ''; $('err').textContent = '';
+  await OB.put({cid:newCid(), text:v, ts:Date.now(), state:'queued'});
+  await loadBox(); wakeSW(); back = 2000; flush();
 };
-$('notme').onclick = async e => { e.preventDefault(); await post('/api/signout', {}); start(); };
+$('notme').onclick = async e => { e.preventDefault(); await post('/api/signout', {}); localStorage.removeItem('pubme'); localStorage.removeItem('pubmsgs'); try { await OB.clear(); } catch (_) {} start(); };
+if ('serviceWorker' in navigator) navigator.serviceWorker.addEventListener('message', e => { if (e.data === 'outbox') { loadBox(); poll(); } });
+window.addEventListener('online', () => { back = 2000; flush(); });
 window.addEventListener('online', () => online(true)); window.addEventListener('offline', () => online(false));
 // install as an app
 let deferred = null;
@@ -648,7 +699,7 @@ start();
 {{template "pubbottom" .}}{{end}}
 
 {{define "updates"}}{{template "head" .}}
-<h1>Updates</h1>
+<h1>Updates</h1>{{if .Uptime}}<p class="muted" id="uptime">{{.Uptime}}</p>{{end}}
 <div class="card card-border bg-base-100 block p-4 md:p-5 mb-3.5" id="upd"><p class="muted" id="upd-none">This version of the app cannot show updates here yet. <a href="https://downloads.deemwar.com/ownshopai/android/ownshop.apk">Download the new app</a> and open the file to install it over this one; your shop stays as it is.</p>
 <div id="upd-app" hidden>
 <p>App <b id="u-app"></b> · engine <b id="u-eng"></b></p>
@@ -718,7 +769,7 @@ show();setInterval(show,1000)})();</script>
 <a class="brand" href="/">{{if .Shop}}{{.Shop}}{{else}}Shop{{end}}</a></div>
 <nav class="topnav hidden md:flex" aria-label="Main"><ul class="menu menu-horizontal flex-wrap justify-end gap-1 p-0">{{template "pubmenu" .}}</ul></nav>
 </header>
-<main class="mx-auto w-full max-w-[860px] flex-1 px-4 pt-5 pb-12 md:pt-7">{{end}}
+<main class="mx-auto w-full max-w-[860px] flex-1 px-4 pt-5 pb-12 md:pt-7"><div id="ownshop-offline"></div>{{end}}
 
 {{define "pubmenu"}}<li><a href="/"{{if eq .Page "pubproducts"}} class="menu-active"{{end}}>Products</a></li>
 <li class="pub-signed{{if not .Me.ID}} hidden{{end}}"><a href="/orders"{{if eq .Page "puborders"}} class="menu-active"{{end}}>My orders</a></li>

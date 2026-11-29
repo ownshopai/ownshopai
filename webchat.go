@@ -169,6 +169,7 @@ type WebMsg struct {
 	Direction string `json:"direction"` // "in" from the customer, "out" from the shop
 	Text      string `json:"text"`
 	Image     string `json:"image,omitempty"` // URL of the image, when there is one
+	CID       string `json:"cid,omitempty"`   // the browser's own id for a message it sent (public chat)
 	path      string
 }
 
