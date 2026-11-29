@@ -5,9 +5,10 @@ import (
 	"net/url"
 )
 
-// Customer pages on the public link, after signing up (name + phone or email, website.go): the products,
-// the customer's own orders, and the chat at /chat ("/" stays the chat for links already shared). A
-// browser that has not signed up is sent to /chat?next=<page> and comes back after signing up.
+// Customer pages on the public link. "/" is the shop page: the shop's name, its products with photos and
+// prices, and Sign up / Order buttons; anyone may browse it. Ordering (in the chat at /chat) and My orders
+// need signing up (name + phone or email, website.go). An old shared chat link "/?chat=1" goes to /chat.
+// A browser that has not signed up is sent to /chat?next=<page> and comes back after.
 
 type pubProduct struct {
 	Product
@@ -44,7 +45,12 @@ func (s *Store) OrdersByCustomerPhone(phone string) ([]*Order, error) {
 func (p *pubSite) shopRoutes(m *http.ServeMux) {
 	g := p.guard
 	m.HandleFunc("GET /chat", g(p.page))
-	m.HandleFunc("GET /products", g(p.signedIn("/products", func(w http.ResponseWriter, r *http.Request, u PubUser) {
+	shop := func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == "/" && r.URL.Query().Get("chat") != "" {
+			http.Redirect(w, r, "/chat", http.StatusSeeOther)
+			return
+		}
+		u, _ := p.user(r)
 		ps, err := p.a.S.Products()
 		if err != nil {
 			http.Error(w, "could not read the products", 500)
@@ -55,7 +61,9 @@ func (p *pubSite) shopRoutes(m *http.ServeMux) {
 			out = append(out, pubProduct{x, ProductImage(ImagesDir(p.a.Dir), x.SKU) != "", !x.IsService() && x.Stock <= 0})
 		}
 		p.shopPage(w, "pubproducts", "Products", u, map[string]any{"Products": out})
-	})))
+	}
+	m.HandleFunc("GET /{$}", g(shop))
+	m.HandleFunc("GET /products", g(shop))
 	m.HandleFunc("GET /orders", g(p.signedIn("/orders", func(w http.ResponseWriter, r *http.Request, u PubUser) {
 		os, err := p.a.S.OrdersByCustomerPhone(u.Key())
 		if err != nil {
@@ -64,8 +72,8 @@ func (p *pubSite) shopRoutes(m *http.ServeMux) {
 		}
 		p.shopPage(w, "puborders", "My orders", u, map[string]any{"Orders": os})
 	})))
-	// product photos, for signed-up customers, only for products that exist
-	m.HandleFunc("GET /img/{sku}", g(p.signedIn("/products", func(w http.ResponseWriter, r *http.Request, u PubUser) {
+	// product photos on the shop page, only for products that exist
+	m.HandleFunc("GET /img/{sku}", g(func(w http.ResponseWriter, r *http.Request) {
 		ps, _ := p.a.S.Products()
 		for _, x := range ps {
 			if x.SKU == r.PathValue("sku") {
@@ -77,7 +85,7 @@ func (p *pubSite) shopRoutes(m *http.ServeMux) {
 			}
 		}
 		http.NotFound(w, r)
-	})))
+	}))
 }
 
 func (p *pubSite) signedIn(back string, h func(http.ResponseWriter, *http.Request, PubUser)) http.HandlerFunc {

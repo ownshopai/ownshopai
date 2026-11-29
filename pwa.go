@@ -157,7 +157,7 @@ func (p *pubSite) manifest(w http.ResponseWriter, r *http.Request) {
 	}
 	w.Header().Set("Content-Type", "application/manifest+json")
 	json.NewEncoder(w).Encode(map[string]any{
-		"name": name, "short_name": short, "start_url": "/", "scope": "/", "display": "standalone",
+		"name": name, "short_name": short, "start_url": "/chat", "scope": "/", "display": "standalone",
 		"background_color": "#ffffff", "theme_color": pubTheme, "description": "Chat with " + name,
 		"icons": []map[string]string{
 			{"src": "/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any maskable"},
@@ -186,7 +186,7 @@ self.addEventListener('push', e => {
 });
 self.addEventListener('notificationclick', e => {
   e.notification.close();
-  e.waitUntil(self.clients.matchAll({type: 'window'}).then(ws => { for (const w of ws) { if ('focus' in w) return w.focus(); } return self.clients.openWindow('/'); }));
+  e.waitUntil(self.clients.matchAll({type: 'window'}).then(ws => { for (const w of ws) { if ('focus' in w) return w.focus(); } return self.clients.openWindow('/chat'); }));
 });
 `
 

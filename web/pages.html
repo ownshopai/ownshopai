@@ -541,7 +541,7 @@ document.getElementById('login').onsubmit = async e => {
 #offline, #shopoff { display:none; background:#fff3cd; color:#5c4400; padding:8px 10px; border-radius:8px; margin-bottom:8px; }
 .hide { display:none !important; }
 </style></head>
-<body><header><strong>{{if .Shop}}{{.Shop}}{{else}}Shop chat{{end}}</strong><span class="muted" id="who"></span> <a href="#" id="notme" class="hide">Not you? Start again</a><nav id="pubnav" class="hide" style="display:flex;gap:14px;margin-top:6px"><a href="/products">Products</a><a href="/orders">My orders</a><a href="/chat">Chat</a></nav></header><main>
+<body><header><strong>{{if .Shop}}{{.Shop}}{{else}}Shop chat{{end}}</strong><span class="muted" id="who"></span> <a href="#" id="notme" class="hide">Not you? Start again</a><nav id="pubnav" class="hide" style="display:flex;gap:14px;margin-top:6px"><a href="/">Products</a><a href="/orders">My orders</a><a href="/chat">Chat</a></nav></header><main>
 <div id="offline">You are offline. Messages will load again when you are back online.</div>
 <div id="shopoff" style="display:none">This shop is offline right now. It will reply when it is back.</div>
 <form class="card hide" id="signin" style="max-width:380px;margin:0 auto">
@@ -589,7 +589,7 @@ async function start() {
   try { const r = await fetch('/api/me'); if (r.status === 503) { shopOff(true); setTimeout(start, 5000); return; } shopOff(false); me = await r.json(); online(true); } catch (e) { online(false); setTimeout(start, 3000); return; }
   if (!me.signed_in) { show('signin', true); show('chat', false); show('notme', false); show('pubnav', false); $('who').textContent = ''; if (timer) clearInterval(timer); return; }
   const next = new URLSearchParams(location.search).get('next');
-  if (next === '/products' || next === '/orders') { location.replace(next); return; }
+  if (next === '/' || next === '/products' || next === '/orders') { location.replace(next); return; }
   $('who').textContent = ' ' + me.name; show('notme', true); show('pubnav', true); show('signin', false); show('chat', true);
   $('msgs').textContent = ''; last = 0; poll(); if (timer) clearInterval(timer); timer = setInterval(poll, 2000);
   pushButton();
@@ -684,16 +684,16 @@ show();setInterval(show,1000)})();</script>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>{{.Shop}} · {{.Title}}</title><link rel="stylesheet" href="/style.css"><meta name="theme-color" content="{{.Theme}}"><link rel="icon" href="/icon-192.png">
 <style>.pp{display:flex;gap:12px;align-items:flex-start}.pp img{width:72px;height:72px;object-fit:cover;border-radius:8px;flex:none}.pp .x{flex:1;min-width:0}</style></head>
-<body><header><strong>{{if .Shop}}{{.Shop}}{{else}}Shop{{end}}</strong><span class="muted"> {{.Me.Name}}</span>
-<nav style="display:flex;gap:14px;margin-top:6px"><a href="/products">Products</a><a href="/orders">My orders</a><a href="/chat">Chat</a></nav></header><main>
+<body><header><strong>{{if .Shop}}{{.Shop}}{{else}}Shop{{end}}</strong>{{if .Me.ID}}<span class="muted"> {{.Me.Name}}</span>{{end}}
+<nav style="display:flex;gap:14px;margin-top:6px;align-items:center"><a href="/">Products</a>{{if .Me.ID}}<a href="/orders">My orders</a><a href="/chat">Chat</a>{{else}}<a class="btn btn-primary btn-sm" href="/chat?next=%2F">Sign up</a>{{end}}</nav></header><main>
 <h1>{{.Title}}</h1>{{end}}
 
 {{define "pubproducts"}}{{template "pubhead" .}}
-{{range .Products}}<div class="card card-border bg-base-100 block p-4 mb-3"><div class="pp">{{if .Img}}<img src="/img/{{.SKU}}" alt="" loading="lazy">{{end}}<div class="x">
-<strong>{{.Name}}</strong> <span class="muted">{{$.Cur}} {{printf "%.2f" .Price}}{{if .Minutes}} · {{.Minutes}} min{{end}}</span>
-{{if .Description}}<p class="muted">{{.Description}}</p>{{end}}{{if .Out}}<p class="muted">Out of stock</p>{{end}}</div></div></div>
-{{else}}<p class="muted">No products yet.</p>{{end}}
-<p><a class="btn btn-primary" href="/chat">Order in the chat</a></p>
+<div class="grid grid-cols-2 md:grid-cols-3 gap-3">{{range .Products}}<div class="card card-border bg-base-100 block p-3"><div>{{if .Img}}<img src="/img/{{.SKU}}" alt="" loading="lazy" style="width:100%;aspect-ratio:1;object-fit:cover;border-radius:8px">{{else}}<div style="width:100%;aspect-ratio:1;border-radius:8px;background:var(--field,#eee)"></div>{{end}}
+<div class="mt-2"><strong>{{.Name}}</strong><div>{{$.Cur}} {{printf "%.2f" .Price}}{{if .Minutes}} <span class="muted">· {{.Minutes}} min</span>{{end}}</div>
+{{if .Out}}<div class="muted">Out of stock</div>{{end}}<a class="btn btn-outline btn-sm mt-2 w-full" href="/chat?next=%2Fchat">Order</a></div></div></div>
+{{else}}<p class="muted">No products yet.</p>{{end}}</div>
+<p class="mt-4">{{if .Me.ID}}<a class="btn btn-primary" href="/chat">Order in the chat</a>{{else}}<a class="btn btn-primary" href="/chat">Sign up to order</a>{{end}}</p>
 <p class="muted">To order, tell the shop in the chat what you want; it answers right away.</p>
 </main></body></html>{{end}}
 

@@ -9,10 +9,15 @@ func TestPublicShopPagesAfterSignup(t *testing.T) {
 	s, _, h, _ := pubShop(t)
 	a := &browser{t: t, h: h, ip: "198.51.100.7"}
 	b := &browser{t: t, h: h, ip: "198.51.100.8"}
-	for _, p := range []string{"/products", "/orders"} {
-		if rr, _ := a.do("GET", p, nil); rr.Code != 303 || rr.Header().Get("Location") != "/chat?next="+strings.ReplaceAll(p, "/", "%2F") {
-			t.Fatalf("%s before signing up: %d %s", p, rr.Code, rr.Header().Get("Location"))
-		}
+	// the shop page is open to anyone; My orders needs signing up; an old chat link goes to /chat
+	if rr, _ := a.do("GET", "/", nil); rr.Code != 200 || !strings.Contains(rr.Body.String(), "Sign up to order") {
+		t.Fatalf("/ before signing up: %d", rr.Code)
+	}
+	if rr, _ := a.do("GET", "/orders", nil); rr.Code != 303 || rr.Header().Get("Location") != "/chat?next=%2Forders" {
+		t.Fatalf("/orders before signing up: %d %s", rr.Code, rr.Header().Get("Location"))
+	}
+	if rr, _ := a.do("GET", "/?chat=1", nil); rr.Code != 303 || rr.Header().Get("Location") != "/chat" {
+		t.Fatalf("/?chat=1: %d %s", rr.Code, rr.Header().Get("Location"))
 	}
 	if rr, _ := a.do("GET", "/chat", nil); rr.Code != 200 || !strings.Contains(rr.Body.String(), "Sign up") {
 		t.Fatalf("/chat: %d", rr.Code)

@@ -107,7 +107,7 @@ func TestPublicListenerServesOnlyCustomerRoutes(t *testing.T) {
 	}
 	var m map[string]any
 	json.Unmarshal(get("/manifest.webmanifest", testHost).Body.Bytes(), &m)
-	if m["display"] != "standalone" || m["start_url"] != "/" || m["name"] == "" {
+	if m["display"] != "standalone" || m["start_url"] != "/chat" || m["name"] == "" {
 		t.Fatalf("manifest %v", m)
 	}
 }
