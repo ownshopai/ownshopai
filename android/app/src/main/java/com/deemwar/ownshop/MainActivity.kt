@@ -72,7 +72,17 @@ class MainActivity : Activity() {
         status.text = "Starting your shop…"
         root.addView(web)
         root.addView(status)
+        root.setBackgroundColor(android.graphics.Color.WHITE)
+        // targetSdk 35 draws under the status bar, the notch and the navigation bar: keep the pages inside them
+        root.setOnApplyWindowInsetsListener { v, insets ->
+            val b = insets.getInsets(android.view.WindowInsets.Type.systemBars() or android.view.WindowInsets.Type.displayCutout() or android.view.WindowInsets.Type.ime())
+            v.setPadding(b.left, b.top, b.right, b.bottom)
+            android.view.WindowInsets.CONSUMED
+        }
         setContentView(root)
+        window.insetsController?.setSystemBarsAppearance(
+            android.view.WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS or android.view.WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS,
+            android.view.WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS or android.view.WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS)
         if (checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
             requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), 1)
         }
@@ -90,6 +100,7 @@ class MainActivity : Activity() {
     // and install now, without asking).
     private fun handleIntent(i: Intent?) {
         i?.getStringExtra("open")?.takeIf { it.startsWith("/") }?.let { openPath = it; loadedUrl = null }
+        if (i?.data?.scheme == "ownshopai") i.data?.getQueryParameter("path")?.takeIf { it.startsWith("/") && !it.startsWith("//") }?.let { openPath = it; loadedUrl = null }
         if (BuildConfig.DEBUG) {
             i?.getStringExtra("manifest")?.let { File(filesDir, "manifest-url").writeText(it) }
             if (i?.getBooleanExtra("update", false) == true) {
@@ -208,6 +219,17 @@ class MainActivity : Activity() {
                 ?: "https://downloads.deemwar.com/ownshopai/android/ownshop.apk"
             ui.post { startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(u))) }
         }
+        // the shop link's QR code (base64 PNG) saved to Downloads
+        @android.webkit.JavascriptInterface fun saveImage(name: String, b64: String): Boolean = try {
+            val v = android.content.ContentValues().apply {
+                put(android.provider.MediaStore.Downloads.DISPLAY_NAME, name.replace(Regex("[^A-Za-z0-9._-]"), "_"))
+                put(android.provider.MediaStore.Downloads.MIME_TYPE, "image/png")
+            }
+            val uri = contentResolver.insert(android.provider.MediaStore.Downloads.EXTERNAL_CONTENT_URI, v)!!
+            contentResolver.openOutputStream(uri)!!.use { it.write(android.util.Base64.decode(b64, android.util.Base64.DEFAULT)) }
+            ui.post { Toast.makeText(this@MainActivity, "Saved to Downloads", Toast.LENGTH_SHORT).show() }
+            true
+        } catch (e: Exception) { false }
         @android.webkit.JavascriptInterface fun shareText(subject: String, text: String) {
             ui.post {
                 val send = Intent(Intent.ACTION_SEND).setType("text/plain")

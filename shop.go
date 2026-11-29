@@ -175,7 +175,9 @@ func tokenGate(token string, h http.Handler) http.Handler {
 	}
 	ok := func(v string) bool { return v != "" && subtle.ConstantTimeCompare([]byte(v), []byte(token)) == 1 }
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if r.URL.Path == "/health" {
+		// /website/linked is where the system browser comes back from the Google sign-in (Android): it has no
+		// page cookie, and the sign-in's one-use state (with the PKCE verifier kept here) already guards it.
+		if r.URL.Path == "/health" || r.URL.Path == "/website/linked" {
 			h.ServeHTTP(w, r)
 			return
 		}

@@ -26,6 +26,13 @@
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
+            <!-- back from the Google sign-in in the system browser: ownshopai://open?path=/settings... -->
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="ownshopai" android:host="open" />
+            </intent-filter>
         </activity>
 
         <!-- The shop runs in its own process: the engine .so is loaded there, and a swapped engine

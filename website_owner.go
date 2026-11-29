@@ -2,6 +2,8 @@ package main
 
 import (
 	"context"
+	"fmt"
+	"html"
 	"net/http"
 	"net/url"
 	"strings"
@@ -123,6 +125,10 @@ func (a *App) websiteRoutes(m *http.ServeMux) {
 			return
 		}
 		u := StartLinkLogin(a.S, a.Links, "http://"+r.Host+"/website/linked")
+		if onAndroid() { // the app's WebView hands any other site to the system browser (Google does not sign in inside a WebView)
+			http.Redirect(w, r, u, http.StatusSeeOther)
+			return
+		}
 		if err := openBrowser(u); err != nil {
 			http.Redirect(w, r, u, http.StatusSeeOther) // no browser to open: go there in this tab
 			return
@@ -138,7 +144,15 @@ func (a *App) websiteRoutes(m *http.ServeMux) {
 		ctx, cancel := context.WithTimeout(r.Context(), 20*time.Second)
 		defer cancel()
 		q := r.URL.Query()
-		if err := FinishLinkLogin(ctx, a.S, a.Links, q.Get("code"), q.Get("state")); err != nil {
+		err := FinishLinkLogin(ctx, a.S, a.Links, q.Get("code"), q.Get("state"))
+		if onAndroid() { // this is the system browser, not the app: say so and hand back to the app
+			if err == nil && a.S.Get(setLinkName) != "" {
+				a.Link.Resume()
+			}
+			androidBack(w, err)
+			return
+		}
+		if err != nil {
 			http.Redirect(w, r, "/settings?msg="+urlQ("Not signed in: "+err.Error())+"#website", http.StatusSeeOther)
 			return
 		}
@@ -224,4 +238,18 @@ func (a *App) linkServiceUp() bool {
 	defer cancel()
 	linkUpCache.up, linkUpCache.at = a.Links.Up(ctx), time.Now()
 	return linkUpCache.up
+}
+
+// androidBack is the page the phone's browser shows after the Google sign-in: it opens the app again on
+// Settings > Website (ownshopai://open, MainActivity), with a button in case the browser asks first.
+func androidBack(w http.ResponseWriter, err error) {
+	msg := "Signed in. Now pick the name for your free link in OwnShop AI."
+	if err != nil {
+		msg = "Not signed in: " + err.Error()
+	}
+	back := "ownshopai://open?path=" + url.QueryEscape("/settings?msg="+url.QueryEscape(msg)+"#website")
+	w.Header().Set("Content-Type", "text/html; charset=utf-8")
+	fmt.Fprintf(w, `<!doctype html><meta name="viewport" content="width=device-width,initial-scale=1"><title>OwnShop AI</title>
+<body style="font-family:sans-serif;padding:24px"><p>%s</p><p><a href="%s" style="font-size:1.2em">Back to OwnShop AI</a></p>
+<script>location.href=%q</script></body>`, html.EscapeString(msg), html.EscapeString(back), back)
 }

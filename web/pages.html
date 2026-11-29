@@ -229,6 +229,8 @@ document.getElementById('svcs').addEventListener('click',function(e){if(e.target
 {{if eq .State "on"}}<p>Online: <a href="{{.URL}}" target="_blank" rel="noopener"><strong>{{.URL}}</strong></a>
 <button type="button" class="ghost" onclick="navigator.clipboard.writeText('{{.URL}}');this.textContent='Copied'">Copy</button></p>
 <p><img src="/channels/website/qr.png" alt="QR code of your public chat link" width="260" height="260"></p>
+<p class="row" id="link-app" hidden><button type="button" class="ghost" onclick="OwnShopApp.shareText('{{$.Shop}}','{{.URL}}')">Share link</button><button type="button" class="ghost" id="qr-save">Download QR code</button></p>
+<script>(function(){if(!window.OwnShopApp||!OwnShopApp.saveImage)return;document.getElementById('link-app').hidden=false;document.getElementById('qr-save').onclick=async function(){const b=await (await fetch('/channels/website/qr.png')).blob(),r=new FileReader();r.onload=()=>OwnShopApp.saveImage('ownshop-link-qr.png',r.result.split(',')[1]);r.readAsDataURL(b)}})();</script>
 <p class="muted">Share the link or let customers scan the code. The link works while OwnShop AI is running and online (Wi-Fi or mobile data).</p>
 {{else if $.LinkErr}}<p class="warn">Offline: {{$.LinkErr}}</p>{{end}}
 <div class="row">{{if eq .State "off" "error"}}{{if $.SignedIn}}<form method="post" action="/channels/website/start?ret={{$.Ret}}"><button>Put my link online</button></form>{{end}}{{else}}<form method="post" action="/channels/website/stop?ret={{$.Ret}}"><button class="ghost">Take offline</button></form>{{end}}
