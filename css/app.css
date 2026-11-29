@@ -107,7 +107,9 @@
   /* Owner page shell: sticky top bar, burger drawer under md */
   .topbar { position: sticky; top: 0; z-index: 30; background: var(--win); border-bottom: 1px solid var(--line); padding-top: env(safe-area-inset-top); padding-left: env(safe-area-inset-left); padding-right: env(safe-area-inset-right); }
   .brand { font-family: var(--font-serif); font-weight: 400; font-size: 22px; line-height: 1.1; text-decoration: none; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; display: inline-flex; align-items: center; min-height: 44px; }
-  .topnav a { text-decoration: none; }
+  .topnav a, .tabs a.tab { text-decoration: none; }
+  details > summary.btn { list-style: none; }
+  details > summary.btn::-webkit-details-marker { display: none; }
   .sidenav a { text-decoration: none; font-size: 16px; min-height: 44px; }
   .ownfoot { text-align: center; color: var(--faint); font-size: 12.5px; padding: 28px 16px; padding-bottom: max(28px, env(safe-area-inset-bottom)); line-height: 1.7; }
   .ownfoot a { font-family: var(--font-serif); font-size: 14px; color: var(--fg); text-decoration: none; }
@@ -130,6 +132,14 @@
     .tcards td.full > * { text-align: left; }
     .tcards td:empty { display: none; }
     .cardcell { justify-content: flex-start !important; flex-wrap: wrap; text-align: left !important; }
+  }
+  @media (max-width: 767px) {
+    .tcards tr.prow { display: grid; grid-template-columns: 72px 1fr; gap: 4px 12px; align-items: start; }
+    .tcards tr.prow td, .tcards tr.prow td > * { display: block; text-align: left; }
+    .tcards tr.prow td.photo { grid-row: span 2; width: auto; }
+    .tcards tr.prow td.photo img { width: 64px; height: 64px; margin: 0; }
+    .tcards tr.prow td.psvc { grid-column: 2; }
+    .nophoto { display: flex; align-items: center; justify-content: center; width: 64px; height: 64px; border: 1px dashed var(--fieldline); border-radius: 8px; font-size: 11px; text-align: center !important; }
   }
   td.photo { width: 120px; }
   td.photo img { object-fit: cover; border: 1px solid var(--line); display: block; margin-bottom: 6px; }

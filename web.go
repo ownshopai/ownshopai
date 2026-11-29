@@ -32,6 +32,13 @@ var pages = template.Must(template.New("").Funcs(template.FuncMap{
 	"mulf":   func(q int, p float64) float64 { return float64(q) * p },
 	"plural": plural,
 	"list":   func(v ...string) []string { return v },
+	"dict": func(kv ...any) map[string]any {
+		m := map[string]any{}
+		for i := 0; i+1 < len(kv); i += 2 {
+			m[kv[i].(string)] = kv[i+1]
+		}
+		return m
+	},
 	// svcrow is one row of the services list; i < 0 is the blank row "+ Add service" copies.
 	"svcrow": func(i int, name string, min int, price float64, cur string, durs []int) map[string]any {
 		id := "__i__"
@@ -601,10 +608,44 @@ func (a *App) orders(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	d := map[string]any{"Orders": list, "Msg": r.URL.Query().Get("msg"), "PubPhones": a.S.pubPhones()}
+	if a.S.Get("sells") == "services" { // bookings: Upcoming (soonest first), Past, Cancelled
+		show := r.URL.Query().Get("show")
+		if show != "past" && show != "cancelled" {
+			show = "upcoming"
+		}
+		groups := map[string][]*Order{}
+		for _, o := range list {
+			groups[bookingGroup(o, now()[:16])] = append(groups[bookingGroup(o, now()[:16])], o)
+		}
+		up := groups["upcoming"]
+		slices.SortStableFunc(up, func(x, y *Order) int { return strings.Compare(x.BookAt, y.BookAt) })
+		d["Orders"], d["Show"] = groups[show], show
+		if show == "upcoming" { // cancelled bookings whose time is still ahead: listed under Upcoming too, so a freed time is explained
+			var freed []*Order
+			for _, o := range groups["cancelled"] {
+				if o.BookAt >= now()[:16] {
+					freed = append(freed, o)
+				}
+			}
+			d["Freed"] = freed
+		}
+		d["Counts"] = map[string]int{"upcoming": len(up), "past": len(groups["past"]), "cancelled": len(groups["cancelled"])}
+	}
 	if a.Link != nil {
 		d["PubURL"] = a.Link.URL()
 	}
 	a.page(w, "orders", d)
+}
+
+// bookingGroup is the Bookings tab an order is listed under, at the time nowMin ("2006-01-02 15:04").
+func bookingGroup(o *Order, nowMin string) string {
+	switch {
+	case o.Status == StCancel:
+		return "cancelled"
+	case o.Status == StDone || (o.BookAt != "" && o.BookAt < nowMin):
+		return "past"
+	}
+	return "upcoming"
 }
 
 // setStatus moves an order one step (or cancels it), updates the files, and tells the customer.

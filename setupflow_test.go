@@ -192,3 +192,19 @@ func TestSetupReachShowsOnlyPicked(t *testing.T) {
 		t.Fatal("Settings shows every channel")
 	}
 }
+
+func TestBookingGroups(t *testing.T) {
+	at := "2026-11-29 10:00"
+	for _, c := range []struct {
+		o    Order
+		want string
+	}{
+		{Order{Status: StPaid, BookAt: "2026-11-30 09:00"}, "upcoming"},
+		{Order{Status: StAwaiting, BookAt: ""}, "upcoming"},
+		{Order{Status: StPaid, BookAt: "2026-11-28 09:00"}, "past"},
+		{Order{Status: StDone, BookAt: "2026-11-30 09:00"}, "past"},
+		{Order{Status: StCancel, BookAt: "2026-11-30 09:00"}, "cancelled"},
+	} {
+		eq(t, c.o.BookAt+c.o.Status, bookingGroup(&c.o, at), c.want)
+	}
+}

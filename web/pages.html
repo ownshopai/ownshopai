@@ -20,7 +20,8 @@
 
 {{define "folder"}}<span class="row folder mt-2"><button type="button" class="btn btn-outline btn-sm max-md:btn-md" onclick="ownFolder('open','{{.}}',this)">Open folder</button><button type="button" class="btn btn-outline btn-sm max-md:btn-md" onclick="ownFolder('path','{{.}}',this)">Copy folder path</button></span>{{end}}
 
-{{define "steps"}}<nav class="stepsbar" aria-label="Setup steps"><ul class="steps">{{range $i, $s := .Steps}}<li class="step{{if le (inc $i) $.Step}} step-neutral{{end}}"{{if eq (inc $i) $.Step}} aria-current="step"{{end}}>{{if and $s.Href (ne (inc $i) $.Step)}}<a href="{{$s.Href}}">{{$s.Label}}</a>{{else}}{{$s.Label}}{{end}}</li>{{end}}</ul></nav>{{end}}
+{{define "steps"}}<div class="mb-5 md:hidden">{{range $i, $s := .Steps}}{{if eq (inc $i) $.Step}}<p class="mb-1.5 text-sm"><span class="muted">Step {{inc $i}} of {{len $.Steps}}</span> · <strong>{{$s.Label}}</strong></p>{{end}}{{end}}<progress class="progress h-1 w-full" value="{{.Step}}" max="{{len .Steps}}" aria-label="Setup progress"></progress></div>
+<nav class="stepsbar max-md:hidden" aria-label="Setup steps"><ul class="steps">{{range $i, $s := .Steps}}<li class="step{{if le (inc $i) $.Step}} step-neutral{{end}}"{{if eq (inc $i) $.Step}} aria-current="step"{{end}}>{{if and $s.Href (ne (inc $i) $.Step)}}<a href="{{$s.Href}}">{{$s.Label}}</a>{{else}}{{$s.Label}}{{end}}</li>{{end}}</ul></nav>{{end}}
 
 {{define "setup"}}{{template "head" .}}
 {{template "steps" .}}
@@ -326,11 +327,11 @@ document.getElementById('svcs').addEventListener('click',function(e){if(e.target
 <form class="row" method="post" action="/products/upload" enctype="multipart/form-data" style="margin-top:8px"><input type="file" class="file-input w-full max-w-sm" name="file" accept=".xlsx"><button class="btn btn-outline">Replace with another file</button></form></div>
 <div class="card card-border bg-base-100 block p-4 md:p-5 mb-3.5"><p class="muted">Photos: put a file named after the product ID in the images folder inside your OwnShop folder {{template "folder" "images"}} (for example <code>HONEY-01.jpg</code>), or upload one below. Customers see it when they search, add to their order, and on the invoice.</p>
 <table class="table tcards"><tr><th>Photo</th><th>Name</th><th>Type</th><th>Price ({{.Cur}})</th><th>Stock</th></tr>
-{{range .Products}}<tr><td class="photo cardcell">{{if index $.Photos .SKU}}<img src="/products/{{.SKU}}/photo" alt="" width="64" height="64">{{else}}<span class="muted">none</span>{{end}}
-<form method="post" action="/products/{{.SKU}}/photo" enctype="multipart/form-data"><input type="file" class="file-input w-full max-w-sm" name="photo" accept=".jpg,.jpeg,.png,.webp" onchange="this.form.submit()" aria-label="Photo for {{.Name}}"></form></td>
-<td class="full"><strong>{{.Name}}</strong><div class="muted">{{.SKU}} · {{.Description}}</div></td>
-{{if .IsService}}<td data-label="Type">service</td><td colspan="2" class="full"><form class="row" method="post" action="/products/service"><input type="hidden" name="name" value="{{.Name}}"><input type="text" name="price" value="{{money .Price}}" aria-label="Price" class="input w-28" inputmode="decimal"><input type="text" name="minutes" value="{{.Minutes}}" aria-label="Minutes" class="input w-20" inputmode="numeric"> min<button class="btn btn-outline">Save</button></form></td>
-{{else}}<td data-label="Type">product</td><td data-label="Price ({{$.Cur}})">{{money .Price}}</td><td data-label="Stock">{{.Stock}}</td>{{end}}</tr>
+{{range .Products}}<tr class="prow"><td class="photo">{{if index $.Photos .SKU}}<img src="/products/{{.SKU}}/photo" alt="" width="64" height="64">{{else}}<span class="nophoto muted">no photo</span>{{end}}
+<form method="post" action="/products/{{.SKU}}/photo" enctype="multipart/form-data"><label class="btn btn-ghost btn-xs max-md:btn-sm mt-1 px-1">{{if index $.Photos .SKU}}Change{{else}}Add photo{{end}}<input type="file" class="hidden" name="photo" accept=".jpg,.jpeg,.png,.webp" onchange="this.form.submit()" aria-label="Photo for {{.Name}}"></label></form></td>
+<td class="pmain"><strong>{{.Name}}</strong><div class="muted">{{.SKU}} · {{.Description}}</div>{{if not .IsService}}<div class="md:hidden mt-1"><strong>{{$.Cur}} {{money .Price}}</strong> <span class="muted">· {{.Stock}} in stock</span></div>{{end}}</td>
+{{if .IsService}}<td class="max-md:!hidden">service</td><td colspan="2" class="psvc"><form class="row" method="post" action="/products/service"><input type="hidden" name="name" value="{{.Name}}"><input type="text" name="price" value="{{money .Price}}" aria-label="Price" class="input w-28" inputmode="decimal"><input type="text" name="minutes" value="{{.Minutes}}" aria-label="Minutes" class="input w-20" inputmode="numeric"> min<button class="btn btn-outline">Save</button></form></td>
+{{else}}<td class="max-md:!hidden">product</td><td class="max-md:!hidden">{{money .Price}}</td><td class="max-md:!hidden">{{.Stock}}</td>{{end}}</tr>
 {{else}}<tr><td colspan="5" class="muted">No products yet.</td></tr>{{end}}</table></div>
 {{template "foot" .}}{{end}}
 
@@ -338,10 +339,14 @@ document.getElementById('svcs').addEventListener('click',function(e){if(e.target
 <h1>{{if eq .Sells "services"}}Bookings{{else}}Orders{{end}}</h1>
 {{if .PubURL}}<p class="muted">Your public web chat: <a href="{{.PubURL}}" target="_blank" rel="noopener">{{.PubURL}}</a></p>{{end}}
 <p class="muted">Also in <code>orders.csv</code> in your OwnShop folder (opens in Excel), kept up to date. <a href="/orders.csv">Download</a> {{template "folder" "data"}}</p>
-{{range $o := .Orders}}<div class="card card-border bg-base-100 block p-4 md:p-5 mb-3.5" id="order-{{$o.ID}}">
+{{if eq .Sells "services"}}<div role="tablist" class="tabs tabs-box mb-4 w-fit max-w-full">{{range $t := (list "upcoming" "past" "cancelled")}}<a role="tab" href="/orders?show={{$t}}" class="tab min-h-11{{if eq $t $.Show}} tab-active{{end}}"{{if eq $t $.Show}} aria-selected="true"{{end}}>{{title $t}} <span class="ml-1.5 opacity-60">{{index $.Counts $t}}</span></a>{{end}}</div>
+{{range $o := .Orders}}{{template "booking" (dict "O" $o "D" $)}}{{else}}<div class="card card-border bg-base-100 block p-4 muted">No {{.Show}} bookings.</div>{{end}}
+{{if .Freed}}<h2>Cancelled, time still ahead</h2><div class="opacity-70">{{range $o := .Freed}}{{template "booking" (dict "O" $o "D" $)}}{{end}}</div>{{end}}
+{{else}}{{range $o := .Orders}}<div class="card card-border bg-base-100 block p-4 md:p-5 mb-3.5" id="order-{{$o.ID}}">
 <div class="row"><strong>{{if eq $.Sells "services"}}Booking{{else}}Order{{end}} {{$o.ID}}</strong><span class="badge badge-ghost h-auto min-h-6">{{$o.StatusLabel}}</span>{{if eq $o.Channel "ucp"}}<span class="badge badge-ghost h-auto min-h-6">From an AI agent (UCP)</span>{{end}}
 <span class="muted">{{$o.Customer.Name}} {{with index $.PubPhones $o.Customer.Phone}}{{.}} (web, not verified){{else}}{{$o.Customer.Phone}}{{if $o.Customer.Channel}} ({{$o.Customer.Channel}}){{end}}{{end}} - {{$o.Created}}{{if $o.SlotLabel}} - delivery {{$o.SlotLabel}}{{end}}</span></div>
-<table class="table table-sm max-md:table-xs my-2"><tr><th>Item</th><th class="text-right">Qty</th><th class="text-right">Unit</th><th class="text-right">Amount</th></tr>
+<ul class="my-2 list-none p-0 md:hidden">{{range $o.Items}}<li>{{.Name}} · {{.Qty}} × {{$.Cur}} {{money .Price}}</li>{{end}}<li class="mt-1"><strong>Total {{$.Cur}} {{money $o.Total}}</strong> <span class="muted">{{$o.Invoice}}{{if $o.Paid}} paid {{$o.PaidAt}}{{else}} unpaid{{end}}</span></li></ul>
+<table class="table table-sm my-2 max-md:hidden"><tr><th>Item</th><th class="text-right">Qty</th><th class="text-right">Unit</th><th class="text-right">Amount</th></tr>
 {{range $o.Items}}<tr><td>{{.Name}}</td><td class="text-right">{{.Qty}}</td><td class="text-right whitespace-nowrap">{{money .Price}}</td><td class="text-right whitespace-nowrap">{{money (mulf .Qty .Price)}}</td></tr>{{end}}
 <tr><td colspan="3"><strong>Total</strong> <span class="muted">{{$o.Invoice}}{{if $o.Paid}} paid {{$o.PaidAt}}{{else}} unpaid{{end}}</span></td><td class="text-right whitespace-nowrap"><strong>{{$.Cur}} {{money $o.Total}}</strong></td></tr></table>
 {{if and (ne $o.Status "delivered") (ne $o.Status "cancelled")}}<form class="row" method="post" action="/orders/{{$o.ID}}/status" style="margin-top:12px">
@@ -351,8 +356,23 @@ document.getElementById('svcs').addEventListener('click',function(e){if(e.target
 <form class="row" method="post" action="/orders/{{$o.ID}}/deliver" style="margin-top:8px"><span class="muted">Deliver to{{if $o.MapURL}} (<a href="{{$o.MapURL}}" target="_blank">map</a>){{end}}</span><input type="text" class="input" name="deliver_to" value="{{$o.DeliverTo}}" placeholder="No address yet"><button class="btn btn-outline">Save</button></form>
 {{if $o.Receipt}}<p class="muted">Receipt: <a href="/orders/{{$o.ID}}/receipt.png" target="_blank">view</a> - <a href="/orders/{{$o.ID}}/receipt.png?download=1">download</a></p>{{end}}
 <form class="row" method="post" action="/orders/{{$o.ID}}/reply" style="margin-top:8px"><input type="text" class="input" name="text" placeholder="Reply to {{$o.Customer.Name}}"><button class="btn btn-outline">Send</button></form>
-</div>{{else}}<div class="card card-border bg-base-100 block p-4 md:p-5 mb-3.5 muted">No {{if eq .Sells "services"}}bookings{{else}}orders{{end}} yet.</div>{{end}}
+</div>{{else}}<div class="card card-border bg-base-100 block p-4 md:p-5 mb-3.5 muted">No orders yet.</div>{{end}}{{end}}
 {{template "foot" .}}{{end}}
+
+{{define "booking"}}<div class="card card-border bg-base-100 block p-4 mb-3" id="order-{{$.O.ID}}">
+<div class="flex items-start justify-between gap-3"><div class="order-2 flex flex-none flex-col items-end gap-1"><span class="badge badge-ghost h-auto min-h-6">{{$.O.StatusLabel}}</span><strong class="whitespace-nowrap">{{$.D.Cur}} {{money $.O.Total}}</strong></div><div class="order-1 min-w-0"><p class="m-0 font-semibold">{{or $.O.Customer.Name $.O.Customer.Phone}}</p>
+<p class="m-0">{{range $i, $it := $.O.Items}}{{if $i}}, {{end}}{{$it.Name}}{{end}}</p>
+<p class="muted m-0">{{if $.O.BookAt}}{{$.O.SlotLabel}}{{else}}Not booked yet{{end}} · #{{$.O.ID}}</p></div>
+</div>
+<details class="mt-2"><summary class="btn btn-ghost btn-sm max-md:btn-md -ml-2">Manage</summary><div class="pt-2">
+<p class="muted">{{$.O.Customer.Name}} {{with index $.D.PubPhones $.O.Customer.Phone}}{{.}} (web, not verified){{else}}{{$.O.Customer.Phone}}{{if $.O.Customer.Channel}} ({{$.O.Customer.Channel}}){{end}}{{end}} · booked on {{$.O.Created}} · {{$.O.Invoice}}{{if $.O.Paid}} paid {{$.O.PaidAt}}{{else}} unpaid{{end}}</p>
+{{if and (ne $.O.Status "delivered") (ne $.O.Status "cancelled")}}<form class="row" method="post" action="/orders/{{$.O.ID}}/status">
+{{range steps}}<button class="btn btn-primary" name="to" value="{{.}}" {{if ne . $.O.Next}}disabled{{end}}>{{label .}}</button>{{end}}
+<button class="btn btn-outline" name="to" value="cancelled" onclick="return confirm('Cancel booking {{$.O.ID}}? The time becomes free.')">Cancel booking</button></form>{{end}}
+{{if $.O.BookAt}}<form class="row mt-2" method="post" action="/orders/{{$.O.ID}}/book"><span class="muted">Booked for</span><input type="datetime-local" class="input" name="at" value="{{$.O.BookInput}}"><button class="btn btn-outline">Change time</button></form>{{end}}
+{{if $.O.Receipt}}<p class="muted mt-2">Receipt: <a href="/orders/{{$.O.ID}}/receipt.png" target="_blank">view</a> - <a href="/orders/{{$.O.ID}}/receipt.png?download=1">download</a></p>{{end}}
+<form class="row mt-2" method="post" action="/orders/{{$.O.ID}}/reply"><input type="text" class="input" name="text" placeholder="Reply to {{$.O.Customer.Name}}"><button class="btn btn-outline">Send</button></form>
+</div></details></div>{{end}}
 
 {{define "chats"}}{{template "head" .}}
 <h1>Chats</h1>
