@@ -684,7 +684,7 @@ function pubSigned(on) { document.querySelectorAll('.pub-signed').forEach(e => e
 let last = 0, timer = null, msgs = [], box = [], back = 2000, retry = null, signed = false;
 function post(u, b) { return fetch(u, {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify(b), credentials:'same-origin'}); }
 function show(id, on) { $(id).classList.toggle('hide', !on); }
-const LABEL = {queued:'Waiting to send', relay:'Queued: delivered when the shop is back', sent:'Delivered', failed:'Not sent'};
+const LABEL = {queued:'Waiting to send', relay:"Queued at the shop's link: delivered when the shop is back", sent:'Delivered', failed:'Not sent'};
 function bubble(m, label) {
   const d = document.createElement('div'); d.className = 'b ' + m.direction;
   if (m.image) { const i = document.createElement('img'); i.src = m.image; i.alt = 'image'; i.onload = () => { $('msgs').scrollTop = $('msgs').scrollHeight; }; d.appendChild(i); }
