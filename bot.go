@@ -339,16 +339,83 @@ func (b *Bot) awaitingYes(c Customer) bool {
 // a slot number from the list ("1", "slot 2", "#3") that is in range.
 func (b *Bot) awaitingSlotNumber(c Customer, text string) (string, bool) {
 	m := pickNumRe.FindStringSubmatch(strings.ToLower(strings.TrimSpace(text)))
-	if m == nil {
-		return "", false
-	}
 	o, _ := b.S.Cart(c.ID)
 	if o == nil || len(o.Items) == 0 || o.HasService() || o.SlotID.Valid {
 		return "", false
 	}
 	slots, _ := b.S.Slots()
+	if m == nil {
+		// "saturday morning works for me": the words name exactly one slot in the list.
+		if i := slotByWords(text, slots); i > 0 {
+			return strconv.Itoa(i), true
+		}
+		return "", false
+	}
 	i, _ := strconv.Atoi(m[1])
 	return m[1], i >= 1 && i <= len(slots)
+}
+
+var slotDays = []string{"monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday"}
+var slotStartRe = regexp.MustCompile(`(\d{1,2}):\d{2}`)
+var slotHourRe = regexp.MustCompile(`\b(\d{1,2})(?::\d{2})?\s*(am|pm)?\b`)
+
+// slotByWords returns the 1-based position of the one slot whose day and/or part of the day
+// ("morning" before 12, "afternoon" 12 to 17, "evening" from 17, or an hour like "2pm") the
+// message names, or 0 when it names none or several. Questions ("are you open saturday?") are
+// left to the model.
+func slotByWords(text string, slots []Slot) int {
+	t := strings.ToLower(text)
+	if strings.Contains(t, "?") || strings.Contains(t, "open") || strings.Contains(t, "hours") {
+		return 0
+	}
+	day := ""
+	for _, d := range slotDays {
+		if strings.Contains(t, d) || strings.Contains(t, d[:3]+" ") || strings.HasSuffix(t, d[:3]) {
+			day = d
+		}
+	}
+	lo, hi := -1, -1
+	switch {
+	case strings.Contains(t, "morning"):
+		lo, hi = 0, 12
+	case strings.Contains(t, "afternoon"):
+		lo, hi = 12, 17
+	case strings.Contains(t, "evening") || strings.Contains(t, "night"):
+		lo, hi = 17, 24
+	default:
+		if m := slotHourRe.FindStringSubmatch(t); m != nil && m[2] != "" {
+			h, _ := strconv.Atoi(m[1])
+			if m[2] == "pm" && h < 12 {
+				h += 12
+			}
+			lo, hi = h, h+1
+		}
+	}
+	if day == "" && lo < 0 {
+		return 0
+	}
+	found := 0
+	for i, s := range slots {
+		l := strings.ToLower(s.Label)
+		if day != "" && !strings.Contains(l, day) {
+			continue
+		}
+		if lo >= 0 {
+			m := slotStartRe.FindStringSubmatch(l)
+			if m == nil {
+				continue
+			}
+			h, _ := strconv.Atoi(m[1])
+			if h < lo || h >= hi {
+				continue
+			}
+		}
+		if found != 0 {
+			return 0 // several fit: let the model ask
+		}
+		found = i + 1
+	}
+	return found
 }
 
 // Warm sends one throwaway message through the model at start, so the first customer does not
