@@ -25,6 +25,7 @@ import (
 	"net"
 	"os"
 	"path/filepath"
+	"strings"
 	"sync"
 	"unsafe"
 )
@@ -99,6 +100,17 @@ func engineStart(dataDir, helperDir, modelsDir string) (string, error) {
 	}
 	if err := os.MkdirAll(dataDir, 0o700); err != nil {
 		return "", err
+	}
+	// Development only: a local link service (links-dev holds "api=<url>" and "ui=<url>" lines). The file is in
+	// the app's private folder, which only a debuggable build lets adb write (run-as), so shops never have it.
+	if b, err := os.ReadFile(filepath.Join(dataDir, "links-dev")); err == nil {
+		for _, l := range strings.Split(string(b), "\n") {
+			if v, ok := strings.CutPrefix(strings.TrimSpace(l), "api="); ok {
+				os.Setenv("OWNSHOP_LINKS_API", v)
+			} else if v, ok := strings.CutPrefix(strings.TrimSpace(l), "ui="); ok {
+				os.Setenv("OWNSHOP_LINKS_UI", v)
+			}
+		}
 	}
 	if f, err := os.OpenFile(filepath.Join(dataDir, "ownshop.log"), os.O_CREATE|os.O_APPEND|os.O_WRONLY, 0o600); err == nil {
 		setLogOutput(io.MultiWriter(f, logcat{}))

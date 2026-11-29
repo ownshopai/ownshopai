@@ -83,6 +83,8 @@ type LinkService interface {
 	Claim(ctx context.Context, appKey, name string) (LinkClaim, error)
 	Heartbeat(ctx context.Context, appKey, name string) (LinkInfo, error)
 	Release(ctx context.Context, appKey, name string) error
+	// Register accepts the terms for the signed-in account (the service needs nothing more since 2026-11-29).
+	Register(ctx context.Context, appKey string) error
 }
 
 type httpLinkService struct {
@@ -207,6 +209,10 @@ func (h *httpLinkService) Heartbeat(ctx context.Context, key, name string) (Link
 	return r, err
 }
 
+func (h *httpLinkService) Register(ctx context.Context, key string) error {
+	return h.call(ctx, "POST", "/v1/register", key, map[string]bool{"accept_terms": true}, nil)
+}
+
 func (h *httpLinkService) Release(ctx context.Context, key, name string) error {
 	return h.call(ctx, "POST", "/v1/release", key, map[string]string{"name": name}, nil)
 }
@@ -313,10 +319,24 @@ func ClaimLink(ctx context.Context, s *Store, ls LinkService, name string) (stri
 	if key == "" {
 		return "", errors.New("sign in with Google first")
 	}
+	log.Printf("link: claiming %s", name)
 	c, err := ls.Claim(ctx, key, name)
+	var le *LinkError
+	if errors.As(err, &le) && le.Code == "registration_required" {
+		// an account that signed in but never filled the registration form: accept the terms here and go on
+		log.Printf("link: account not registered yet; registering (terms accepted)")
+		if rerr := ls.Register(ctx, key); rerr != nil {
+			log.Printf("link: register failed: %v", rerr)
+			return "", friendly(rerr)
+		}
+		log.Printf("link: registered; claiming %s again", name)
+		c, err = ls.Claim(ctx, key, name)
+	}
 	if err != nil {
+		log.Printf("link: claim failed: %v", err)
 		return "", friendly(err)
 	}
+	log.Printf("link: claimed %s", c.Hostname)
 	if c.Hostname == "" || !strings.HasSuffix(c.Hostname, "."+linkDomain) {
 		return "", errors.New("the link service gave an answer OwnShop AI does not understand")
 	}

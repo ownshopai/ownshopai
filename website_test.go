@@ -376,7 +376,8 @@ func (br *browser) lastBody(h http.Handler) string {
 // ---- free fixed link (link service fake) ----
 
 type fakeLinks struct {
-	down                                         bool
+	down, unregistered                           bool
+	registered                                   int
 	exchanged, claimed, released, revoked, beats int
 	lastKey, lastVerifier, lastChallenge         string
 	info                                         LinkInfo
@@ -411,6 +412,9 @@ func (f *fakeLinks) Available(_ context.Context, n string) (bool, string, error)
 func (f *fakeLinks) Claim(_ context.Context, key, name string) (LinkClaim, error) {
 	f.claimed++
 	f.lastKey = key
+	if f.unregistered {
+		return LinkClaim{}, &LinkError{Status: 403, Code: "registration_required"}
+	}
 	if name == "taken" {
 		return LinkClaim{}, &LinkError{Status: 409, Code: "name_taken", Message: "x"}
 	}
@@ -421,6 +425,11 @@ func (f *fakeLinks) Heartbeat(_ context.Context, key, name string) (LinkInfo, er
 	return f.info, nil
 }
 func (f *fakeLinks) Release(_ context.Context, key, name string) error { f.released++; return nil }
+func (f *fakeLinks) Register(_ context.Context, key string) error {
+	f.registered++
+	f.unregistered = false
+	return nil
+}
 
 func TestFreeLinkSignInClaimRelease(t *testing.T) {
 	s, _ := setup(t)
