@@ -209,50 +209,24 @@ func onSignal(f func()) {
 	go func() { <-ch; f(); os.Exit(0) }()
 }
 
-// startShop runs the shop: model, chat channels, products file, orders file, web page.
-// ready (optional) runs once the web page answers.
+// startShop runs the shop in the foreground (desktop, serve): it exits the program when the web page
+// cannot start, and on SIGINT/SIGTERM it stops everything and exits. ready (optional) runs once the web
+// page answers.
 func startShop(dir, dbPath, addr string, ready func()) {
-	if abs, err := filepath.Abs(dir); err == nil {
-		wacliHome = filepath.Join(abs, "wacli")
-	}
-	s := mustStore(dbPath)
-	m, stopModel := startModel(s)
-	hub := NewHub(nil)
-	g := NewGuard(hub, s)
-	g.Typing = hub.Typing
-	bot := &Bot{S: s, M: m, Send: g, Debug: func(m string) { log.Println(m) }, Dir: dir}
-	go bot.Warm(context.Background())
-	hub.OnMessage = func(in Inbound) { receive(s, bot, in) }
-	sf := NewShopFile(s, filepath.Join(dir, "products.xlsx"))
-	if err := sf.Load(); err != nil && sf.Status().Exists {
-		log.Printf("products file: %v", err)
-	}
-	ordersCSV := filepath.Join(dir, "orders.csv")
-	s.AfterOrder = func() {
-		sf.WriteStock()
-		if err := WriteOrdersCSV(s, ordersCSV); err != nil {
-			log.Printf("orders file: %v", err)
-		}
-	}
-	WriteOrdersCSV(s, ordersCSV)
-	ctx, cancel := context.WithCancel(context.Background())
-	go sf.Watch(ctx, 2*time.Second)
-	startChannels(s, hub)
-	stopLink := func() {}
-	// SIGINT/SIGTERM: stop the channels, the model (llama-server child), the relay, then close the database.
-	onSignal(func() { cancel(); hub.Close(); stopModel(); stopLink(); s.DB.Close() })
-	app := &App{S: s, Bot: bot, Hub: hub, File: sf, Dir: dir, Links: newLinkService()}
 	ln, err := net.Listen("tcp", addr)
 	if err != nil {
 		log.Fatalf("web: %v", err)
 	}
-	stopLink = app.startWebsite(ln.Addr().(*net.TCPAddr).Port)
-	go linkHeartbeat(ctx, s, app.Links)
-	log.Printf("OwnShop AI is running: open http://localhost:%d", ln.Addr().(*net.TCPAddr).Port)
+	sh, err := openShop(ShopOptions{Dir: dir, DBPath: dbPath, Listener: ln, Website: true})
+	if err != nil {
+		log.Fatal(err)
+	}
+	onSignal(sh.Stop)
+	log.Printf("OwnShop AI is running: open http://localhost:%d", sh.Port())
 	if ready != nil {
 		ready()
 	}
-	log.Fatal(http.Serve(ln, app.Routes()))
+	log.Fatal(sh.Serve())
 }
 
 // receive is where every channel's messages arrive. Voice notes are turned into text first.

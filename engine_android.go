@@ -1,0 +1,119 @@
+//go:build android && cgo
+
+package main
+
+// The Android engine: this package built with -buildmode=c-shared for android/arm64 is libownshop.so,
+// which the Android app (android/) loads with System.load in its shop service process and drives
+// through the JNI functions in engine_android.c. The app can swap this file for a newer one without
+// reinstalling (the update replaces the engine, and with it the owner pages it serves).
+
+/*
+#include <stdlib.h>
+*/
+import "C"
+
+import (
+	"crypto/rand"
+	"encoding/hex"
+	"fmt"
+	"log"
+	"net"
+	"os"
+	"path/filepath"
+	"sync"
+)
+
+var engine struct {
+	mu   sync.Mutex
+	shop *Shop
+	url  string
+}
+
+// engineStart runs the shop with every file in dataDir, helpers (llama-server, wacli) run as they are
+// from helperDir (the app's native library folder) and the model looked up in modelsDir. It returns
+// the owner page URL with the per-run token, or an error; it never exits the process.
+func engineStart(dataDir, helperDir, modelsDir string) (string, error) {
+	engine.mu.Lock()
+	defer engine.mu.Unlock()
+	if engine.shop != nil {
+		return engine.url, nil
+	}
+	if dataDir == "" {
+		return "", fmt.Errorf("no data folder")
+	}
+	os.Setenv("OWNSHOP_DATA_DIR", dataDir)
+	os.Setenv("OWNSHOP_EMBEDDED", "1")
+	if helperDir != "" {
+		os.Setenv("OWNSHOP_HELPER_DIR", helperDir)
+	}
+	if modelsDir != "" {
+		os.Setenv("OWNSHOP_MODELS", modelsDir)
+	}
+	if os.Getenv("HOME") == "" {
+		os.Setenv("HOME", dataDir)
+	}
+	if err := os.MkdirAll(dataDir, 0o700); err != nil {
+		return "", err
+	}
+	if f, err := os.OpenFile(filepath.Join(dataDir, "ownshop.log"), os.O_CREATE|os.O_APPEND|os.O_WRONLY, 0o600); err == nil {
+		setLogOutput(f)
+	}
+	ln, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		return "", fmt.Errorf("web: %w", err)
+	}
+	b := make([]byte, 24)
+	if _, err := rand.Read(b); err != nil {
+		ln.Close()
+		return "", err
+	}
+	token := hex.EncodeToString(b)
+	dbPath := filepath.Join(dataDir, "ownshop.db")
+	website := false
+	if st, err := OpenStore(dbPath); err == nil {
+		website = st.Get("android_website") == "on" // the public web chat port: off unless the owner turns it on
+		st.DB.Close()
+	}
+	sh, err := openShop(ShopOptions{Dir: dataDir, DBPath: dbPath, Listener: ln, Token: token, Website: website})
+	if err != nil {
+		ln.Close()
+		return "", err
+	}
+	go func() {
+		if err := sh.Serve(); err != nil {
+			log.Printf("web: %v", err)
+		}
+	}()
+	engine.shop = sh
+	engine.url = fmt.Sprintf("http://127.0.0.1:%d/?t=%s", sh.Port(), token)
+	log.Printf("OwnShop AI %s is running in the Android app on port %d", version, sh.Port())
+	return engine.url, nil
+}
+
+func engineStop() {
+	engine.mu.Lock()
+	defer engine.mu.Unlock()
+	if engine.shop != nil {
+		engine.shop.Stop()
+		engine.shop = nil
+	}
+}
+
+// OwnshopStart returns "ok <url>" or "error <message>"; the caller frees it.
+//
+//export OwnshopStart
+func OwnshopStart(dataDir, helperDir, modelsDir *C.char) *C.char {
+	url, err := engineStart(C.GoString(dataDir), C.GoString(helperDir), C.GoString(modelsDir))
+	if err != nil {
+		return C.CString("error " + err.Error())
+	}
+	return C.CString("ok " + url)
+}
+
+//export OwnshopStop
+func OwnshopStop() { engineStop() }
+
+// OwnshopVersion returns the engine version; the caller frees it.
+//
+//export OwnshopVersion
+func OwnshopVersion() *C.char { return C.CString(version) }

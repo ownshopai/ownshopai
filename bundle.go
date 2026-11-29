@@ -58,11 +58,14 @@ func helper(name, override string) (string, error) {
 		return override, nil
 	}
 	if d := os.Getenv("OWNSHOP_HELPER_DIR"); d != "" {
-		p := filepath.Join(d, exeName(name))
-		if st, err := os.Stat(p); err != nil || st.IsDir() {
-			return "", fmt.Errorf("%s is not in OWNSHOP_HELPER_DIR (%s)", exeName(name), d)
+		// the Android app's native library folder only holds lib<name>.so files
+		for _, f := range []string{exeName(name), "lib" + name + ".so"} {
+			p := filepath.Join(d, f)
+			if st, err := os.Stat(p); err == nil && !st.IsDir() {
+				return p, nil
+			}
 		}
-		return p, nil
+		return "", fmt.Errorf("%s is not in OWNSHOP_HELPER_DIR (%s)", exeName(name), d)
 	}
 	b := bundled[name]
 	if b == nil {
