@@ -226,7 +226,10 @@ func startShop(dir, dbPath, addr string, ready func()) {
 	if ready != nil {
 		ready()
 	}
-	log.Fatal(sh.Serve())
+	if err := sh.Serve(); err != nil {
+		log.Fatal(err)
+	}
+	select {} // Stop was called by the signal handler, which exits the program
 }
 
 // receive is where every channel's messages arrive. Voice notes are turned into text first.

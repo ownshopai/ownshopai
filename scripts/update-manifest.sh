@@ -17,8 +17,9 @@ entry() { # key file
 NOTES_JSON=$(printf '%s' "$NOTES" | sed 's/\\/\\\\/g; s/"/\\"/g' | tr '\n' ' ')
 FILES="$(entry windows-amd64 ownshop-setup-windows-amd64.exe),$(entry windows-arm64 ownshop-setup-windows-arm64.exe),$(entry macos-arm64 ownshop-macos-arm64.dmg)"
 # Android (scripts/android-build.sh): the engine the app swaps in without a reinstall, when this version has one
-if [ -f "dist/android/libownshop-$VERSION.so" ]; then
-  FILES="$FILES,$(entry android-arm64-engine "android/libownshop-$VERSION.so")"
+FILEV=$(printf %s "$VERSION" | tr '+' '-')
+if [ -f "dist/android/libownshop-$FILEV.so" ]; then
+  FILES="$FILES,$(entry android-arm64-engine "android/libownshop-$FILEV.so" | sed 's/}$//'),\"version\":\"$VERSION\"}"
 fi
 printf '{"version":"%s","notes":"%s","files":{%s}}\n' "$VERSION" "$NOTES_JSON" "$FILES" > dist/update.json
 cat dist/update.json

@@ -66,13 +66,19 @@ class ShopService : Service() {
     private fun startEngine() {
         val choice = Engines.choose(this)
         val attempt = Paths.attempt(this)
-        if (choice.downloaded && attempt.isFile && attempt.readText() == choice.file.path) {
-            failed(choice, "the engine stopped while starting")
+        // attempt holds "<engine path> <n>": n starts of that engine ended before it answered. Starting waits for
+        // the model (up to 90 s), so one kill in that time (reboot, low memory, force stop) is not proof of a bad
+        // engine; two in a row are.
+        val prev = if (attempt.isFile) attempt.readText().trim() else ""
+        val n = if (prev.substringBeforeLast(' ') == choice.file.path) (prev.substringAfterLast(' ').toIntOrNull() ?: 0) else 0
+        if (choice.downloaded && n >= 2) {
+            attempt.delete()
+            failed(choice, "the engine stopped while starting, twice")
             return
         }
         State.write(this, "phase" to "starting", "version" to choice.version)
         attempt.parentFile?.mkdirs()
-        attempt.writeText(choice.file.path)
+        attempt.writeText(choice.file.path + " " + (n + 1))
         val res = try {
             System.load(choice.file.path)
             Engine.start(Paths.shop(this).path, applicationInfo.nativeLibraryDir, Paths.models(this).path)

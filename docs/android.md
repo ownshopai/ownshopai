@@ -12,8 +12,9 @@ the phone: owner pages, the AI model, WhatsApp (wacli), Telegram, web chat.
 | Helpers `libllama-server.so`, `libwacli.so` | the static linux/arm64 builds from `task linux-arm64`, renamed so they ship as native libraries | with the APK |
 | Model `qwen35-0.8b-q4km.gguf` | downloaded on first run into `filesDir/models`, resumable (HTTP Range), sha256 checked | rarely |
 
-Build: `task android` (or `VERSION=... sh scripts/android-build.sh`). Makes `dist/android/ownshop-<version>.apk` and
-`dist/android/libownshop-<version>.so`. Needs Go, the NDK, JDK 17 or 21 (AGP 9.4 does not run on newer JDKs), Gradle
+Build: `task android` (or `VERSION=... sh scripts/android-build.sh`; `GRADLE_TASK=assembleRelease` for a release build).
+Makes `dist/android/ownshop-<version>.apk` and `dist/android/libownshop-<version>.so` (a "+" in the version is "-" in
+file names, so download URLs carry no "+"). Needs Go, the NDK, JDK 17 or 21 (AGP 9.4 does not run on newer JDKs), Gradle
 (the wrapper is in `android/`) and `bundled/linux-arm64/`.
 
 ### Go engine contract
@@ -30,19 +31,22 @@ Build: `task android` (or `VERSION=... sh scripts/android-build.sh`). Makes `dis
 
 ### Updates without reinstalling
 The shell reads `https://downloads.deemwar.com/ownshopai/update.json`. Entry `android-arm64-engine` (`url`, `sha256`,
-optional own `version`, else the manifest's) is written by `scripts/update-manifest.sh` when
-`dist/android/libownshop-<version>.so` exists. Optional entry `android-arm64-model` overrides the model URL/sha.
+`version`; without its own version the manifest's is used) is written by `scripts/update-manifest.sh` when
+`dist/android/libownshop-<version>.so` exists (checked: the desktop `ParseManifest` accepts the result). Optional entry `android-arm64-model` overrides the model URL/sha.
 1. Newer than the running engine (and not a version that already failed here): ask the owner ("Update now").
 2. Download to `engine/download/`, verify sha256 (a mismatch is deleted and reported).
 3. Stop the `:shop` process, move `engine/current` to `engine/previous`, put the new one in `engine/current`, start.
 4. The service `System.load`s the chosen engine (the downloaded one only when newer than the APK's own).
-   If loading or `start` fails, or the process died while starting (marker file `engine/attempt`), it rolls back
-   (`current` to `bad`, `previous` to `current`, else the APK's engine) and restarts itself.
+   If loading or `start` fails, or two starts in a row died before answering (marker file `engine/attempt`; starting
+   waits up to 90 s for the model, so one kill by a reboot or the low-memory killer is not counted against the engine),
+   it rolls back (`current` to `bad`, `previous` to `current`, else the APK's engine) and restarts itself.
 
 A loaded library cannot be unloaded, which is why the shop has its own process: every swap is a fresh process.
 
 ## Verified on the emulator (Android 15 / API 35, arm64, google_apis)
 - Engine loads from the APK; the WebView shows the owner pages (setup wizard) through the token URL.
+- In the WebView: wizard "Next" (POST form, 303 redirect, token cookie) and a products.xlsx upload through the system
+  file chooser ("Read 15 products and 4 questions") both work.
 - llama-server runs from `nativeLibraryDir` (exec allowed): ~1.2 GB resident with the 0.8B Q4 model, warm-up 6-8 s.
 - Model first-run download, then a chat reply: web chat "do you have honey" -> model call `search_product(query=honey)`,
   answer in ~2.4 s (emulator on an M-series Mac; a phone will be slower).
@@ -50,15 +54,17 @@ A loaded library cannot be unloaded, which is why the shop has its own process: 
 - Engine update from a URL: test1 (APK) -> test2 (downloaded) running, **`System.load` from `filesDir` works on API 35**.
 - Bad sha256: refused, nothing installed, still on test1.
 - Rollback: a broken engine (not an ELF) -> `UnsatisfiedLinkError` -> back on test2 in ~6 s; a crash while starting
-  (marker left behind) -> back on the APK's engine; the failed version is not offered again.
-- `go test ./...` green; desktop `startShop` behaviour unchanged (same steps, now via `openShop`).
+  (marker left behind, tested with the one-strike rule before it became two) -> back on the APK's engine; a loadable
+  engine whose `start` returns an error (data folder made unusable) -> rolled back, then the APK's engine reported
+  the same error as "could not start"; the failed version is not offered again. One llama-server process after all of it.
+- `go test ./...` green; desktop `ownshop serve`: /health answers, SIGTERM exits 0 after stopping everything.
 
 Not verified: wacli linking WhatsApp on Android (needs a real number), Telegram, 24 h stay-alive, battery, Android 10/14, a real phone.
 
 ## Sizes (this build)
 | | |
 |---|---|
-| APK | 28.7 MB (compressed native libs) |
+| APK | 25.9 MB release (28.7-37.8 MB debug builds) |
 | Installed native libs | 66 MB (engine 21 MB, llama-server 19 MB, wacli 26 MB) |
 | Engine update download | 21 MB (`libownshop.so`, stripped; compresses to ~9 MB if the host gzips) |
 | Model, first run | 533 MB (508 MiB) |
@@ -71,6 +77,10 @@ Not verified: wacli linking WhatsApp on Android (needs a real number), Telegram,
 - Sticky restart after the service kills itself is delayed by the system (30 s, logged "Scheduling restart of crashed
   service ... in 30000ms"). The updater restarts it at once when the app is open; at boot the 30 s wait applies.
 - The shop log file showed NUL bytes after the emulator was killed hard (no fsync); harmless, worth a look later.
+- A failed start is blamed on the engine even when the cause is the phone (full disk, broken data folder): that
+  version is then skipped until a newer one. Acceptable for now; a "try this version again" button is a follow-up.
+- Downloads from the owner pages (example products.xlsx, orders.csv) do nothing yet: the WebView has no
+  DownloadListener. Follow-up: fetch with the token cookie and save to Downloads.
 - Model quality, not Android: "buy 2 jars of the manuka one" added 1. Same model as desktop.
 - The Settings > Updates card (desktop updater) has no `android-arm64` entry, so it finds nothing on Android; the
   shell owns updates there. Hiding the card on Android is a small follow-up.
