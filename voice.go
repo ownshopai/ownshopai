@@ -13,5 +13,8 @@ func whisperModel(s *Store) string {
 	if m := s.Get("whisper_model"); m != "" {
 		return findFile(m)
 	}
+	if whisperOnPhone() {
+		return findFile(phoneWhisperModel)
+	}
 	return findFile(DefaultWhisperModel)
 }

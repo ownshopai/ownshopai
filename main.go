@@ -246,7 +246,10 @@ func receive(s *Store, bot *Bot, in Inbound) {
 			s.Handoff(in.Key(), "[voice note]", in.Channel+": this channel cannot fetch voice notes yet")
 			return
 		}
-		text, err := Transcribe(s, in.AudioPath)
+		text, err := "", voiceModelReady(s)
+		if err == nil {
+			text, err = Transcribe(s, in.AudioPath)
+		}
 		if err != nil {
 			s.Handoff(in.Key(), "[voice note]", "voice: "+err.Error())
 			return

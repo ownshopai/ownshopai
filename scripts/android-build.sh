@@ -20,8 +20,23 @@ OUT=$ROOT/dist/android
 JNI=$ROOT/android/app/src/main/jniLibs/arm64-v8a
 mkdir -p "$OUT" "$JNI"
 
+# whisper.cpp and libopus for voice notes (build tag "voice"), static, with the NDK; cached in third_party/android
+TP=$ROOT/third_party; TA=$TP/android
+test -d "$TP/whisper.cpp" || git clone -q --depth 1 --branch "${WHISPER_VERSION:-v1.9.0}" https://github.com/ggml-org/whisper.cpp "$TP/whisper.cpp"
+test -d "$TP/opus" || git clone -q --depth 1 --branch v1.5.2 https://github.com/xiph/opus "$TP/opus"
+ndk() { src=$1 build=$2; shift 2
+  test -f "$build/.done" && return
+  cmake -S "$src" -B "$build" -G "Unix Makefiles" -DCMAKE_TOOLCHAIN_FILE="$NDK/build/cmake/android.toolchain.cmake" \
+    -DANDROID_ABI=arm64-v8a -DANDROID_PLATFORM=android-29 -DCMAKE_BUILD_TYPE=Release -DBUILD_SHARED_LIBS=OFF \
+    -DGGML_NATIVE=OFF -DGGML_OPENMP=OFF -DCMAKE_POSITION_INDEPENDENT_CODE=ON \
+    "-DCMAKE_C_FLAGS=-mcpu=cortex-a55" "-DCMAKE_CXX_FLAGS=-mcpu=cortex-a55" "$@" >/dev/null
+  cmake --build "$build" -j 8 >/dev/null && touch "$build/.done"
+}
+ndk "$TP/whisper.cpp" "$TA/whisper" -DWHISPER_BUILD_TESTS=OFF -DWHISPER_BUILD_EXAMPLES=OFF
+ndk "$TP/opus" "$TA/opus" -DOPUS_BUILD_TESTING=OFF -DOPUS_BUILD_PROGRAMS=OFF
+
 echo "engine $VERSION"
-CGO_ENABLED=1 GOOS=android GOARCH=arm64 CC="$CC" go build -buildmode=c-shared -trimpath \
+CGO_ENABLED=1 GOOS=android GOARCH=arm64 CC="$CC" go build -buildmode=c-shared -tags voice -trimpath \
   -ldflags "-s -w -X main.version=$VERSION" -o "$OUT/libownshop-$FILEV.so" .
 rm -f "$OUT/libownshop-$FILEV.h"
 cp "$OUT/libownshop-$FILEV.so" "$JNI/libownshop.so"

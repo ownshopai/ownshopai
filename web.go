@@ -509,10 +509,10 @@ func (a *App) products(w http.ResponseWriter, r *http.Request) {
 
 // ---- settings ----
 
-var settingKeys = []string{"shop_name", "address", "currency", "receipt_footer", "daily_send_cap", "pay_link", "sells", "ucp_enabled", "privacy_note"}
+var settingKeys = []string{"shop_name", "address", "currency", "receipt_footer", "daily_send_cap", "pay_link", "sells", "ucp_enabled", "privacy_note", "voice"}
 
 func (a *App) settings(w http.ResponseWriter, r *http.Request) {
-	d := map[string]any{"V": a.values(append(settingKeys, "qr_path", "upi_id", "upi_name", "pay_note")...), "H": a.hoursForm(), "Msg": r.URL.Query().Get("msg"), "Ret": "settings", "Refresh": a.pairing(), "Pay": a.payForm(r.URL.Query().Get("pay"), false), "Uptime": uptimeText()}
+	d := map[string]any{"V": a.values(append(settingKeys, "qr_path", "upi_id", "upi_name", "pay_note")...), "H": a.hoursForm(), "Msg": r.URL.Query().Get("msg"), "Ret": "settings", "Refresh": a.pairing(), "Pay": a.payForm(r.URL.Query().Get("pay"), false), "Uptime": uptimeText(), "VoiceNote": voiceNote(a.S)}
 	a.channelData(d)
 	uv := theUpdater.view()
 	d["Upd"] = uv
@@ -608,6 +608,9 @@ func (a *App) saveSettings(w http.ResponseWriter, r *http.Request) {
 	for _, k := range settingKeys {
 		if v, ok := r.Form[k]; ok && k != "pay_link" {
 			a.S.Set(k, strings.TrimSpace(v[0]))
+			if k == "voice" && voiceOn(a.S) {
+				voiceModelReady(a.S) // a phone starts the one-time model download now
+			}
 		}
 	}
 	if msg := copiedMsg(r); msg != "" {

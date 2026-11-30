@@ -25,13 +25,20 @@ package main
 #cgo windows,amd64 LDFLAGS: ${SRCDIR}/third_party/win/opus/libopus.a
 #cgo windows,arm64 LDFLAGS: ${SRCDIR}/third_party/winarm/opus/libopus.a
 #cgo windows LDFLAGS: -lc++ -lws2_32
-#cgo linux,arm64 CFLAGS: -I${SRCDIR}/third_party/opus/include
-#cgo linux,arm64 LDFLAGS: ${SRCDIR}/third_party/linuxarm/whisper-pie/src/libwhisper.a
-#cgo linux,arm64 LDFLAGS: ${SRCDIR}/third_party/linuxarm/whisper-pie/ggml/src/libggml.a
-#cgo linux,arm64 LDFLAGS: ${SRCDIR}/third_party/linuxarm/whisper-pie/ggml/src/libggml-cpu.a
-#cgo linux,arm64 LDFLAGS: ${SRCDIR}/third_party/linuxarm/whisper-pie/ggml/src/libggml-base.a
-#cgo linux,arm64 LDFLAGS: ${SRCDIR}/third_party/linuxarm/opus-pie/libopus.a
-#cgo linux,arm64 LDFLAGS: -lc++ -lm
+#cgo linux,arm64,!android CFLAGS: -I${SRCDIR}/third_party/opus/include
+#cgo linux,arm64,!android LDFLAGS: ${SRCDIR}/third_party/linuxarm/whisper-pie/src/libwhisper.a
+#cgo linux,arm64,!android LDFLAGS: ${SRCDIR}/third_party/linuxarm/whisper-pie/ggml/src/libggml.a
+#cgo linux,arm64,!android LDFLAGS: ${SRCDIR}/third_party/linuxarm/whisper-pie/ggml/src/libggml-cpu.a
+#cgo linux,arm64,!android LDFLAGS: ${SRCDIR}/third_party/linuxarm/whisper-pie/ggml/src/libggml-base.a
+#cgo linux,arm64,!android LDFLAGS: ${SRCDIR}/third_party/linuxarm/opus-pie/libopus.a
+#cgo linux,arm64,!android LDFLAGS: -lc++ -lm
+#cgo android CFLAGS: -I${SRCDIR}/third_party/opus/include
+#cgo android LDFLAGS: ${SRCDIR}/third_party/android/whisper/src/libwhisper.a
+#cgo android LDFLAGS: ${SRCDIR}/third_party/android/whisper/ggml/src/libggml.a
+#cgo android LDFLAGS: ${SRCDIR}/third_party/android/whisper/ggml/src/libggml-cpu.a
+#cgo android LDFLAGS: ${SRCDIR}/third_party/android/whisper/ggml/src/libggml-base.a
+#cgo android LDFLAGS: ${SRCDIR}/third_party/android/opus/libopus.a
+#cgo android LDFLAGS: -lc++_static -lc++abi -lm
 #include <stdlib.h>
 #include <opus.h>
 #include <whisper.h>
@@ -119,6 +126,9 @@ func Transcribe(s *Store, audio string) (string, error) {
 		whisper.timer.Reset(whisperIdle)
 	}
 	threads := min(runtime.NumCPU(), 8)
+	if whisperOnPhone() {
+		threads = min(runtime.NumCPU(), 4) // big.LITTLE: more threads wait on the slow cores (as llm.go)
+	}
 	if C.ownshop_run(whisper.ctx, (*C.float)(unsafe.Pointer(&pcm[0])), C.int(len(pcm)), C.int(threads)) != 0 {
 		return "", errors.New("whisper: transcription failed")
 	}
