@@ -17,6 +17,7 @@ import (
 	"net/url"
 	"os"
 	"runtime"
+	"strconv"
 	"strings"
 	"time"
 )
@@ -39,6 +40,8 @@ const (
 	setLinkBeatDate = "web_link_heartbeat"
 	setLinkAppKey   = "web_link_app_key"  // secret: the signed-in session with the link service
 	setLinkState    = "web_link_state"    // the state of the sign-in in progress
+	setLinkStateAt  = "web_link_state_at" // when it went out to the browser (unix seconds)
+	setLinkStateRet = "web_link_ret"      // the screen it started from (setup, webshop, ...)
 	setLinkVerifier = "web_link_verifier" // secret: the PKCE verifier of the sign-in in progress
 )
 
@@ -273,28 +276,34 @@ func StartLinkLogin(s *Store, ls LinkService, returnURL string) string {
 	ver, ch := pkce()
 	s.Set(setLinkState, st)
 	s.Set(setLinkVerifier, ver)
+	s.Set(setLinkStateAt, strconv.FormatInt(time.Now().Unix(), 10))
+	log.Printf("link sign-in: started, the browser comes back to %s", returnURL)
 	return ls.LoginURL(st, ch, returnURL)
 }
 
 // FinishLinkLogin checks the state the browser brought back and trades the code for the app key.
 func FinishLinkLogin(ctx context.Context, s *Store, ls LinkService, code, state string) error {
 	want, ver := s.Get(setLinkState), s.Get(setLinkVerifier)
+	log.Printf("link sign-in: the browser came back (code %v, state matches %v)", code != "", want != "" && state != "" && subtle.ConstantTimeCompare([]byte(want), []byte(state)) == 1)
 	if want == "" || state == "" || subtle.ConstantTimeCompare([]byte(want), []byte(state)) != 1 {
 		return errors.New("this sign-in did not start here; press Sign in with Google again")
 	}
 	s.Set(setLinkState, "") // one use
 	s.Set(setLinkVerifier, "")
+	s.Set(setLinkStateAt, "")
 	if code == "" || len(code) > 512 {
 		return errors.New("the sign-in came back without a code; try again")
 	}
 	key, err := ls.Exchange(ctx, code, ver)
 	if err != nil {
+		log.Printf("link sign-in: exchange failed: %v", friendly(err))
 		return friendly(err)
 	}
 	if key == "" {
 		return errors.New("the link service gave an answer OwnShop AI does not understand")
 	}
 	s.Set(setLinkAppKey, key)
+	log.Printf("link sign-in: signed in")
 	return nil
 }
 

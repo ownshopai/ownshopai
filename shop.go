@@ -98,6 +98,10 @@ func openShop(o ShopOptions) (*Shop, error) {
 	} else {
 		m, stopModel = startModel(s)
 	}
+	if onAndroid() { // the model is stopped while a Google sign-in is out in the browser (signin_mem.go)
+		pb := newPauseBrain(s, m, stopModel)
+		m, stopModel = pb, pb.Stop
+	}
 	hub := NewHub(nil)
 	g := NewGuard(hub, s)
 	g.Typing = hub.Typing

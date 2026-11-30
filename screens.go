@@ -59,6 +59,9 @@ func (a *App) linkState() map[string]any {
 	if off, _ := d["LinkOff"].(string); off != "" {
 		st["off"] = off
 	}
+	if p, _ := d["SigninPending"].(string); p != "" {
+		st["signin_pending"] = p
+	}
 	return st
 }
 

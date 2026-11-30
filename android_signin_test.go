@@ -22,12 +22,12 @@ func TestTokenGateLetsSignInReturnThrough(t *testing.T) {
 
 func TestAndroidBackPage(t *testing.T) {
 	rec := httptest.NewRecorder()
-	androidBack(rec, nil)
+	androidBack(rec, "/webshop", nil)
 	if b := rec.Body.String(); !strings.Contains(b, "ownshopai://open?path=%2Fwebshop") || !strings.Contains(b, "Signed in") {
 		t.Fatal(b)
 	}
 	rec = httptest.NewRecorder()
-	androidBack(rec, errors.New("<x>"))
+	androidBack(rec, "/webshop", errors.New("<x>"))
 	if b := rec.Body.String(); strings.Contains(b, "<x>") || !strings.Contains(b, "Not signed in") {
 		t.Fatal(b)
 	}

@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"html"
+	"log"
 	"net/http"
 	"net/url"
 	"strings"
@@ -32,6 +33,9 @@ func (a *App) websiteData(d map[string]any) {
 		}
 	}
 	d["LinkDomain"] = linkDomain
+	if p := signinPending(a.S); p > 20*time.Second && d["SignedIn"] == false {
+		d["SigninPending"] = roughDur(p)
+	}
 	d["LinkErr"] = linkErrWords(v.Err)
 	if v.State == "starting" {
 		d["Refresh"] = true
@@ -129,7 +133,9 @@ func (a *App) websiteRoutes(m *http.ServeMux) {
 			return
 		}
 		u := StartLinkLogin(a.S, a.Links, "http://"+r.Host+"/website/linked")
+		a.S.Set(setLinkStateRet, ret(r))
 		if onAndroid() { // the app's WebView hands any other site to the system browser (Google does not sign in inside a WebView)
+			pauseModelForSignin()
 			http.Redirect(w, r, u, http.StatusSeeOther)
 			return
 		}
@@ -150,10 +156,16 @@ func (a *App) websiteRoutes(m *http.ServeMux) {
 		q := r.URL.Query()
 		err := FinishLinkLogin(ctx, a.S, a.Links, q.Get("code"), q.Get("state"))
 		if onAndroid() { // this is the system browser, not the app: say so and hand back to the app
+			resumeModelAfterSignin("the sign-in came back")
 			if err == nil && a.S.Get(setLinkName) != "" {
 				a.Link.Resume()
 			}
-			androidBack(w, err)
+			back := a.S.Get(setLinkStateRet)
+			if back == "" || back == "/settings" {
+				back = "/webshop"
+			}
+			log.Printf("link sign-in: handing back to the app (%s)", back)
+			androidBack(w, back, err)
 			return
 		}
 		if err != nil {
@@ -248,12 +260,12 @@ func (a *App) linkServiceUp() bool {
 
 // androidBack is the page the phone's browser shows after the Google sign-in: it opens the app again on
 // Settings > Website (ownshopai://open, MainActivity), with a button in case the browser asks first.
-func androidBack(w http.ResponseWriter, err error) {
+func androidBack(w http.ResponseWriter, page string, err error) {
 	msg := "Signed in. Now pick the name for your free link in OwnShop AI."
 	if err != nil {
 		msg = "Not signed in: " + err.Error()
 	}
-	back := "ownshopai://open?path=" + url.QueryEscape("/webshop?msg="+url.QueryEscape(msg))
+	back := "ownshopai://open?path=" + url.QueryEscape(page+"?msg="+url.QueryEscape(msg)+"#website")
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
 	fmt.Fprintf(w, `<!doctype html><meta name="viewport" content="width=device-width,initial-scale=1"><title>OwnShop AI</title>
 <body style="font-family:sans-serif;padding:24px"><p>%s</p><p><a href="%s" style="font-size:1.2em">Back to OwnShop AI</a></p>

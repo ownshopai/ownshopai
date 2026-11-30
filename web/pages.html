@@ -266,7 +266,7 @@ document.getElementById('svcs').addEventListener('click',function(e){if(e.target
 {{else if $.SignedIn}}<form class="row" method="post" action="/channels/website/claim?ret={{$.Ret}}"><input type="text" class="input" name="name" id="lname" placeholder="myshop" pattern="[a-z0-9-]{3,30}" required autocomplete="off"><span class="muted">.{{$.LinkDomain}}</span><button class="btn btn-primary">Get my link</button></form>
 <p class="muted" id="lavail"></p>
 <script>(function(){const i=document.getElementById('lname'),o=document.getElementById('lavail');let t;i.oninput=()=>{clearTimeout(t);t=setTimeout(async()=>{const v=i.value.trim().toLowerCase();if(!v){o.textContent='';return}const r=await fetch('/channels/website/available?name='+encodeURIComponent(v));const j=await r.json();o.textContent=j.available?('Available: https://'+j.hostname):('Not available'+(j.reason?': '+j.reason:''));},400)};})();</script>
-{{else}}<p class="muted">Sign in once with Google on our link page and pick a name. Free.</p>
+{{else}}{{if $.SigninPending}}<p class="warn alert alert-warning alert-soft" id="signin-pending">The Google sign-in you started {{$.SigninPending}} ago did not come back to OwnShop AI. The phone may have closed the browser or this app to save memory. Press Sign in with Google to try again.</p>{{end}}<p class="muted">Sign in once with Google on our link page and pick a name. Free.</p>
 <form method="post" action="/channels/website/signin?ret={{$.Ret}}"><button class="btn btn-primary">Sign in with Google</button></form>
 <p class="muted">By continuing you accept the <a href="https://ownshopai.store/terms/" target="_blank" rel="noopener">Terms</a> and the <a href="https://ownshopai.store/privacy/" target="_blank" rel="noopener">Privacy policy</a>.</p>{{end}}
 {{if $.SignedIn}}<form method="post" action="/channels/website/signout?ret={{$.Ret}}"><button class="btn btn-outline">Sign out of the link service</button></form>{{end}}
@@ -382,7 +382,7 @@ window.ownSaveQR=function(src,name,b){fetch(src).then(function(r){return r.blob(
 <p class="warn alert alert-warning alert-soft" id="ws-err" hidden></p>
 <div id="ws-retry" hidden><button type="button" class="btn btn-primary" id="ws-retry-b">Retry</button></div>
 <div id="p-down" hidden><p>The link service is not reachable right now.</p><button type="button" class="btn btn-primary" onclick="tick()">Retry</button></div>
-<form id="p-signin" hidden method="post" action="/channels/website/signin?ret=webshop"><p class="muted">Sign in once with Google. Free.</p><button class="btn btn-primary">Sign in with Google</button>
+<form id="p-signin" hidden method="post" action="/channels/website/signin?ret=webshop"><p class="warn alert alert-warning alert-soft" id="ws-pend" hidden></p><p class="muted">Sign in once with Google. Free.</p><button class="btn btn-primary">Sign in with Google</button>
 <details class="muted"><summary>Learn more</summary><p>The OwnShop AI link service carries the chat between your customers and this device: nothing to install, no router settings. By continuing you accept the <a class="link" href="https://ownshopai.store/terms/" target="_blank" rel="noopener">Terms</a> and the <a class="link" href="https://ownshopai.store/privacy/" target="_blank" rel="noopener">Privacy policy</a>.</p></details></form>
 <form id="p-name" hidden><div class="join w-full"><input type="text" class="input join-item flex-1 min-w-0" id="ws-name" placeholder="myshop" autocomplete="off" autocapitalize="none"><span class="btn join-item no-animation pointer-events-none">.{{.LinkDomain}}</span></div>
 <p class="row text-sm" id="ws-avail">&nbsp;</p><button class="btn btn-primary" id="ws-get" disabled>Get my link</button></form>
@@ -413,7 +413,7 @@ function render() {
   if (busy) { show(null); return; }
   if (!st) return;
   if (!st.host && !st.service_up) { step('signin'); show('p-down'); return; }
-  if (!st.signed_in && !st.host) { step('signin'); show(err ? null : 'p-signin'); return; }
+  if (!st.signed_in && !st.host) { step('signin'); show(err ? null : 'p-signin'); $('ws-pend').hidden = !st.signin_pending; if (st.signin_pending) $('ws-pend').textContent = 'The Google sign-in you started ' + st.signin_pending + ' ago did not come back to OwnShop AI. The phone may have closed the browser or this app to save memory. Press Sign in with Google to try again.'; return; }
   if (!st.host) { step('name'); show(err ? null : 'p-name'); return; }
   if (st.connected) { step('online'); show('p-online'); $('ws-url').textContent = st.url; $('ws-url').href = st.url; if (!$('ws-qr').src) $('ws-qr').src = '/channels/website/qr.png?' + Date.now(); return; }
   if (st.state === 'starting') { step('connect'); show(null); link(); $('ws-busy').hidden = false; $('ws-busy-t').textContent = 'Connecting ' + st.host + '…'; return; }
