@@ -5,7 +5,7 @@
 # It uploads the engine .so and the APK, backs up update.json, then sets its android-arm64-engine entry (engine
 # updates without reinstalling) and its android-app entry (the Updates screen offers "Download new app" when
 # the APK's versionCode is newer than the installed one). The android-app entry is replaced only when the app
-# itself changed since the published APK (the android/ tree, or the llama-server/wacli helpers inside it); an
+# itself changed since the published APK (the android/ tree, or the llama-server/wacli helpers inside it, by hash); an
 # engine-only release keeps the old entry, so phones are not offered a new APK. FORCE_APK=1 always replaces it.
 set -eu
 cd "${0:A:h}/.."
@@ -27,7 +27,7 @@ same() { [ "$(unzip -p "$OLDF" $1 | shasum -a 256)" = "$(unzip -p $APK $1 | shas
 OLDV=$(python3 -I -c 'import json,sys;print(json.load(open(sys.argv[1]))["files"].get("android-app",{}).get("version",""))' $T/old.json)
 OLDC=${OLDV##*+}; OLDF=dist/android/ownshop-${OLDV/+/-}.apk
 if [ "${FORCE_APK:-0}" != 1 ] && [ -n "$OLDV" ] && git cat-file -e "$OLDC^{commit}" 2>/dev/null && [ -f "$OLDF" ] &&
-   git diff --quiet "$OLDC" -- android scripts/android-build.sh &&
+   git diff --quiet "$OLDC" -- android &&
    same lib/arm64-v8a/libllama-server.so &&
    same lib/arm64-v8a/libwacli.so; then
   APKNEW=0; echo "app unchanged since $OLDV: engine only (FORCE_APK=1 to ship the APK anyway)"
