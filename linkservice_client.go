@@ -349,17 +349,32 @@ func ClaimLink(ctx context.Context, s *Store, ls LinkService, name string) (stri
 	return c.Hostname, nil
 }
 
-// ReleaseLink gives the name back and forgets the link (also when the service cannot be told, so
-// the owner is never stuck; the service disables unused links on its own).
-func ReleaseLink(ctx context.Context, s *Store, ls LinkService) error {
+// ReleaseLink gives the name back and forgets the link. When the service could not be told, the link is
+// kept (so the owner sees why and can try again; forgetting it here made the next claim fail with
+// link_limit and nothing to release), unless force (start over) or the service no longer knows the link.
+func ReleaseLink(ctx context.Context, s *Store, ls LinkService, force bool) error {
 	name, key := s.Get(setLinkName), s.Get(setLinkAppKey)
 	var err error
 	switch {
 	case name == "":
 	case key == "":
-		err = errors.New("sign in with Google to release the name on the link service")
+		err = errors.New("sign in with Google first, then release the link")
 	default:
-		err = friendly(ls.Release(ctx, key, name))
+		if err = ls.Release(ctx, key, name); err != nil {
+			var le *LinkError
+			if errors.As(err, &le) && le.Code == "link_not_found" {
+				err = nil
+			} else {
+				err = friendly(err)
+			}
+		}
+	}
+	if err != nil && !force {
+		log.Printf("link: release %s: %v", name, err)
+		return err
+	}
+	if name != "" {
+		log.Printf("link: released %s", name)
 	}
 	for _, k := range []string{setLinkName, setLinkHost, setLinkStatus, setLinkBeatDate} {
 		s.Set(k, "")

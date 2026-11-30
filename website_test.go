@@ -379,6 +379,7 @@ type fakeLinks struct {
 	down, unregistered                           bool
 	registered                                   int
 	exchanged, claimed, released, revoked, beats int
+	releaseErr                                   error
 	lastKey, lastVerifier, lastChallenge         string
 	info                                         LinkInfo
 }
@@ -424,7 +425,10 @@ func (f *fakeLinks) Heartbeat(_ context.Context, key, name string) (LinkInfo, er
 	f.beats++
 	return f.info, nil
 }
-func (f *fakeLinks) Release(_ context.Context, key, name string) error { f.released++; return nil }
+func (f *fakeLinks) Release(_ context.Context, key, name string) error {
+	f.released++
+	return f.releaseErr
+}
 func (f *fakeLinks) Register(_ context.Context, key string) error {
 	f.registered++
 	f.unregistered = false
@@ -495,8 +499,15 @@ func TestFreeLinkSignInClaimRelease(t *testing.T) {
 	if !strings.Contains(body, "myshop.ownshopai.store") || !strings.Contains(body, "This link is off") {
 		t.Fatal("link or its off state not shown")
 	}
+	// a release the service refused keeps the link, with the reason (it used to be forgotten silently,
+	// and the next claim then failed with link_limit)
+	fl.releaseErr = &LinkError{Status: 429, Code: "rate_limited"}
+	if err := ReleaseLink(ctx, s, fl, false); err == nil || !strings.Contains(err.Error(), "too many tries") || s.Get(setLinkHost) == "" {
+		t.Fatalf("failed release: %v, host %q", err, s.Get(setLinkHost))
+	}
+	fl.releaseErr, fl.released = nil, 0
 	// /website/linked is on the owner listener only
-	if err := ReleaseLink(ctx, s, fl); err != nil || fl.released != 1 || s.Get(setLinkName) != "" || s.Get(setLinkHost) != "" {
+	if err := ReleaseLink(ctx, s, fl, false); err != nil || fl.released != 1 || s.Get(setLinkName) != "" || s.Get(setLinkHost) != "" {
 		t.Fatal("release did not forget the link")
 	}
 	if err := SignOutLink(ctx, s, fl); err != nil || fl.revoked != 1 || fl.lastKey != "osk_appkey-secret-123" || s.Get(setLinkAppKey) != "" {

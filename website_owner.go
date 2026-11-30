@@ -79,6 +79,9 @@ func (a *App) websiteRoutes(m *http.ServeMux) {
 	}))
 	m.HandleFunc("GET /channels/website/qr.png", need(func(w http.ResponseWriter, r *http.Request) {
 		u := a.Link.URL()
+		if h := a.S.Get(setLinkHost); h != "" {
+			u = "https://" + h // the QR is the same while the link is offline or connecting
+		}
 		if u == "" {
 			http.NotFound(w, r)
 			return
@@ -193,11 +196,12 @@ func (a *App) websiteRoutes(m *http.ServeMux) {
 		a.Link.Stop()
 		ctx, cancel := context.WithTimeout(r.Context(), 20*time.Second)
 		defer cancel()
-		msg := "Your free link is released. Someone else can take the name now."
-		if err := ReleaseLink(ctx, a.S, a.Links); err != nil {
-			msg += " (The link service could not be told: " + err.Error() + ". It frees unused names on its own.)"
+		if err := ReleaseLink(ctx, a.S, a.Links, false); err != nil {
+			a.Link.restart()
+			backTo(w, r, "Not released: "+err.Error()+". Your link is kept; try again.")
+			return
 		}
-		backTo(w, r, msg)
+		backTo(w, r, "Your free link is released. Someone else can take the name now.")
 	}))
 }
 

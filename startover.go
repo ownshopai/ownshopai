@@ -259,7 +259,7 @@ func (a *App) releaseLinkBestEffort() {
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
 	defer cancel()
-	if err := ReleaseLink(ctx, a.S, a.Links); err != nil {
+	if err := ReleaseLink(ctx, a.S, a.Links, true); err != nil {
 		log.Printf("start over: free link not released: %v", err)
 	}
 	if err := SignOutLink(ctx, a.S, a.Links); err != nil {

@@ -4,12 +4,26 @@ import (
 	"context"
 	"net/http"
 	"time"
+
+	qrcode "github.com/skip2/go-qrcode"
 )
 
 // Own screens for what used to be one long Settings page: Web shop (the free link, step by step),
 // Channels (Web shop, Telegram, WhatsApp) and Payment.
 
+// appInstallURL is what "Share this app" hands to another shop owner: the latest Android app.
+const appInstallURL = "https://downloads.deemwar.com/ownshopai/android/ownshop.apk"
+
 func (a *App) screenRoutes(m *http.ServeMux) {
+	m.HandleFunc("GET /share-app/qr.png", func(w http.ResponseWriter, r *http.Request) {
+		png, err := qrcode.Encode(appInstallURL, qrcode.Medium, 260)
+		if err != nil {
+			http.Error(w, err.Error(), 500)
+			return
+		}
+		w.Header().Set("Content-Type", "image/png")
+		w.Write(png)
+	})
 	m.HandleFunc("GET /webshop", func(w http.ResponseWriter, r *http.Request) {
 		d := map[string]any{"Msg": r.URL.Query().Get("msg"), "Ret": "webshop"}
 		a.websiteData(d)

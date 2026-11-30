@@ -290,6 +290,7 @@ document.getElementById('svcs').addEventListener('click',function(e){if(e.target
 <script>(function(){if(!window.OwnShopApp)return;var d=document.getElementById('always-on'),s=document.getElementById('always-on-state'),b=document.getElementById('always-on-ask');
 function show(){var ok=OwnShopApp.unrestricted();s.innerHTML=ok?'<b>On</b>':'<b>Off:</b> the phone may stop the shop to save battery.';b.hidden=ok}
 b.onclick=function(){OwnShopApp.askUnrestricted()};d.hidden=false;show();document.addEventListener('visibilitychange',show)})();</script>
+{{template "shareapp" .}}
 <h2 id="voice">Voice notes</h2>
 <div class="card card-border bg-base-100 block p-4 md:p-5 mb-3.5"><form method="post" action="/settings" class="row">
 <select name="voice" class="select"><option value="off">Off: voice notes go to you</option><option value="on"{{if eq .V.voice "on"}} selected{{end}}>On: read and answered like text</option></select>
@@ -360,6 +361,16 @@ document.getElementById('diag-reload').onclick=load;document.getElementById('dia
 {{template "channels" (withNoWeb .)}}
 {{template "foot" .}}{{end}}
 
+{{define "sharebox"}}<div class="flex flex-wrap items-center gap-4"><img src="{{.QR}}" alt="QR code of {{.URL}}" width="{{.Size}}" height="{{.Size}}" class="bg-white">
+<div class="min-w-0"><p class="break-all"><a class="link font-bold" href="{{.URL}}" target="_blank" rel="noopener">{{.URL}}</a></p>
+<div class="row"><button type="button" class="btn btn-primary btn-sm max-md:btn-md" onclick="ownShare({{.Title}},{{.URL}},this)">Share</button><button type="button" class="btn btn-outline btn-sm max-md:btn-md" onclick="ownSaveQR({{.QR}},{{.File}},this)">Download QR</button></div></div></div>
+<script>if(!window.ownShare){window.ownShare=function(t,u,b){if(window.OwnShopApp&&OwnShopApp.shareText){OwnShopApp.shareText(t,u)}else if(navigator.share){navigator.share({title:t,url:u}).catch(function(){})}else{navigator.clipboard.writeText(u);b.textContent='Link copied';setTimeout(function(){b.textContent='Share'},2000)}};
+window.ownSaveQR=function(src,name,b){fetch(src).then(function(r){return r.blob()}).then(function(bl){if(window.OwnShopApp&&OwnShopApp.saveImage){var f=new FileReader();f.onload=function(){OwnShopApp.saveImage(name,f.result.split(',')[1]);b.textContent='Saved';setTimeout(function(){b.textContent='Download QR'},2000)};f.readAsDataURL(bl)}else{var a=document.createElement('a');a.href=URL.createObjectURL(bl);a.download=name;a.click()}})}}</script>{{end}}
+
+{{define "shareapp"}}<h2 id="share-app">Share this app</h2>
+<div class="card card-border bg-base-100 block p-4 md:p-5 mb-3.5"><p class="muted mb-2">Another shop owner can scan this to install OwnShop AI on an Android phone. Free.</p>
+{{template "sharebox" (dict "URL" .AppURL "QR" "/share-app/qr.png" "Title" "OwnShop AI: your shop answers customers by itself" "File" "ownshop-app-qr.png" "Size" 140)}}</div>{{end}}
+
 {{define "webshop"}}{{template "head" .}}
 <h1>Web shop</h1>
 {{if not .Web}}<div class="card card-border bg-base-100 block p-4 md:p-5 mb-3.5"><p class="muted">The web shop is not running in this mode.</p></div>{{else}}
@@ -384,6 +395,7 @@ document.getElementById('diag-reload').onclick=load;document.getElementById('dia
 <form method="post" action="/channels/website/stop?ret=webshop"><button class="btn btn-outline">Take offline</button></form>
 <form method="post" action="/channels/website/release?ret=webshop" onsubmit="return confirm('Release https://{{.Web.LinkHost}}? Someone else can take the name and your QR codes stop working.')"><button class="btn btn-outline">Release this link</button></form>
 {{if .SignedIn}}<form method="post" action="/channels/website/signout?ret=webshop"><button class="btn btn-outline">Sign out</button></form>{{end}}</div></details>{{else if .SignedIn}}<details class="mb-3.5"><summary class="muted">More</summary><form class="mt-2" method="post" action="/channels/website/signout?ret=webshop"><button class="btn btn-outline">Sign out</button></form></details>{{end}}
+{{template "shareapp" .}}
 <script>
 const $ = i => document.getElementById(i);
 let st = null, busy = null, err = null, want = '';
@@ -393,6 +405,8 @@ function step(cur) {
   document.querySelectorAll('#ws-steps .step').forEach((li, i) => li.classList.toggle('step-primary', i <= k));
 }
 function show(panel) { ['p-down','p-signin','p-name','p-online','p-off'].forEach(p => $(p).hidden = p !== panel); }
+// the link, QR, Copy, Share and Download QR stay visible while the link is offline or connecting
+function link() { const u = st.url || ('https://' + st.host); $('p-online').hidden = false; $('ws-url').textContent = u; $('ws-url').href = u; if (!$('ws-qr').src) $('ws-qr').src = '/channels/website/qr.png?' + Date.now(); }
 function render() {
   $('ws-busy').hidden = !busy; $('ws-busy-t').textContent = busy || '';
   $('ws-err').hidden = !err; $('ws-err').textContent = err || ''; $('ws-retry').hidden = !err;
@@ -402,8 +416,8 @@ function render() {
   if (!st.signed_in && !st.host) { step('signin'); show(err ? null : 'p-signin'); return; }
   if (!st.host) { step('name'); show(err ? null : 'p-name'); return; }
   if (st.connected) { step('online'); show('p-online'); $('ws-url').textContent = st.url; $('ws-url').href = st.url; if (!$('ws-qr').src) $('ws-qr').src = '/channels/website/qr.png?' + Date.now(); return; }
-  if (st.state === 'starting') { step('connect'); show(null); $('ws-busy').hidden = false; $('ws-busy-t').textContent = 'Connecting ' + st.host + '…'; return; }
-  step('connect'); $('ws-host').textContent = st.host; show('p-off');
+  if (st.state === 'starting') { step('connect'); show(null); link(); $('ws-busy').hidden = false; $('ws-busy-t').textContent = 'Connecting ' + st.host + '…'; return; }
+  step('connect'); $('ws-host').textContent = st.host; show('p-off'); link();
   if (st.off) { err = 'This link is off: ' + st.off; $('ws-err').hidden = false; $('ws-err').textContent = err; }
   else if (st.state === 'error' && st.error) { $('ws-err').hidden = false; $('ws-err').textContent = st.error; }
 }
@@ -438,8 +452,8 @@ $('p-name').onsubmit = e => { e.preventDefault(); const v = $('ws-name').value.t
 $('ws-retry-b').onclick = () => { err = null; if (st && st.host) start(); else { render(); tick(); } };
 async function start() { err = null; busy = 'Connecting…'; render(); try { await fetch('/channels/website/start.json', {method: 'POST'}); } catch (e) {} busy = null; tick(); }
 $('ws-start').onclick = start;
-$('ws-copy').onclick = () => { navigator.clipboard.writeText(st.url); $('ws-copy').textContent = 'Copied'; setTimeout(() => $('ws-copy').textContent = 'Copy', 2000); };
-if (window.OwnShopApp && OwnShopApp.shareText) { $('ws-share').hidden = false; $('ws-share').onclick = () => OwnShopApp.shareText({{.Shop}}, st.url); }
+$('ws-copy').onclick = () => { navigator.clipboard.writeText($('ws-url').href); $('ws-copy').textContent = 'Copied'; setTimeout(() => $('ws-copy').textContent = 'Copy', 2000); };
+if (window.OwnShopApp && OwnShopApp.shareText) { $('ws-share').hidden = false; $('ws-share').onclick = () => OwnShopApp.shareText({{.Shop}}, $('ws-url').href); }
 if (window.OwnShopApp && OwnShopApp.saveImage) { $('ws-dl').hidden = false; $('ws-dl').onclick = async () => { const b = await (await fetch('/channels/website/qr.png')).blob(), r = new FileReader(); r.onload = () => OwnShopApp.saveImage('ownshop-link-qr.png', r.result.split(',')[1]); r.readAsDataURL(b); }; }
 tick(); setInterval(() => { if (!busy) tick(); }, 3000);
 </script>{{end}}
@@ -479,7 +493,8 @@ tick(); setInterval(() => { if (!busy) tick(); }, 3000);
 
 {{define "orders"}}{{template "head" .}}
 <h1>{{if eq .Sells "services"}}Bookings{{else}}Orders{{end}}</h1>
-{{if .PubURL}}<p class="muted">Your public web chat: <a href="{{.PubURL}}" target="_blank" rel="noopener">{{.PubURL}}</a></p>{{end}}
+{{if .PubURL}}<div class="card card-border bg-base-100 block p-4 md:p-5 mb-3.5" id="home-link"><p class="muted mb-2">Your web shop{{if not .PubOn}} (offline: <a class="link" href="/webshop">put it online</a>){{end}}. Customers scan the QR or open the link to chat and order.</p>
+{{template "sharebox" (dict "URL" .PubURL "QR" "/channels/website/qr.png" "Title" .Shop "File" "ownshop-link-qr.png" "Size" 120)}}</div>{{end}}
 {{if not android}}<p class="muted">Also in <code>orders.csv</code> in your OwnShop folder (opens in Excel), kept up to date. <a href="/orders.csv">Download</a> {{template "folder" "data"}}</p>{{end}}
 {{if eq .Sells "services"}}<div role="tablist" class="tabs tabs-box mb-4 w-fit max-w-full">{{range $t := (list "upcoming" "past" "cancelled")}}<a role="tab" href="/orders?show={{$t}}" class="tab min-h-11{{if eq $t $.Show}} tab-active{{end}}"{{if eq $t $.Show}} aria-selected="true"{{end}}>{{title $t}} <span class="ml-1.5 opacity-60">{{index $.Counts $t}}</span></a>{{end}}</div>
 {{range $o := .Orders}}{{template "booking" (dict "O" $o "D" $)}}{{else}}<div class="card card-border bg-base-100 block p-4 muted">No {{.Show}} bookings.</div>{{end}}

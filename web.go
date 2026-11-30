@@ -169,6 +169,7 @@ func (a *App) page(w http.ResponseWriter, name string, data map[string]any) {
 		data = map[string]any{}
 	}
 	data["Page"] = name
+	data["AppURL"] = appInstallURL
 	data["Shop"] = a.S.Get("shop_name")
 	data["Cur"] = a.S.Get("currency")
 	data["Sells"] = a.S.Get("sells")
@@ -682,7 +683,10 @@ func (a *App) orders(w http.ResponseWriter, r *http.Request) {
 		d["Counts"] = map[string]int{"open": len(groups["open"]), "done": len(groups["done"]), "cancelled": len(groups["cancelled"])}
 	}
 	if a.Link != nil {
-		d["PubURL"] = a.Link.URL()
+		d["PubURL"], d["PubOn"] = a.Link.URL(), a.Link.URL() != ""
+		if h := a.S.Get(setLinkHost); h != "" {
+			d["PubURL"] = "https://" + h // shown (with its QR and Share) also while the link is offline
+		}
 	}
 	a.page(w, "orders", d)
 }
