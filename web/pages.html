@@ -10,7 +10,7 @@
 <a class="brand" href="/">{{.Shop}}</a></div>
 {{if not .Setup}}<nav class="topnav hidden md:flex" aria-label="Main"><ul class="menu menu-horizontal flex-wrap justify-end gap-1 p-0">{{range $p := .Nav}}<li><a href="/{{index $p 0}}"{{if eq (index $p 0) $.Page}} class="menu-active" aria-current="page"{{end}}>{{index $p 1}}</a></li>{{end}}</ul></nav>{{end}}
 </header>
-<main class="mx-auto w-full max-w-[860px] flex-1 px-4 pt-5 pb-12 md:pt-7">{{if .Msg}}<div class="msg alert alert-success alert-soft" role="status" id="flash">{{.Msg}}</div>
+<main class="mx-auto w-full max-w-[860px] flex-1 px-4 pt-5 pb-12 md:pt-7">{{if .Msg}}<div class="msg alert {{if or (hasPrefix .Msg "Not ") (hasPrefix .Msg "Could not")}}alert-error{{else}}alert-success{{end}} alert-soft" role="status" id="flash">{{.Msg}}</div>
 <script>(function(){var u=new URL(location.href);if(u.searchParams.has('msg')){u.searchParams.delete('msg');history.replaceState(null,'',u.pathname+u.search+u.hash)}
 var f=document.getElementById('flash');function gone(){f.remove();document.removeEventListener('click',on,true);document.removeEventListener('input',gone,true)}
 function on(e){if(e.target.closest('button,a,summary,input,select,textarea,label'))gone()}

@@ -25,6 +25,7 @@ var pages = template.Must(template.New("").Funcs(template.FuncMap{
 	"money":   func(v float64) string { return fmt.Sprintf("%.2f", v) },
 	"android": onAndroid, // inside the Android app: no folders to open, no files on a computer
 	// withNoWeb: the same page data without the Web shop card (the Channels screen shows a short one)
+	"hasPrefix": strings.HasPrefix,
 	"withNoWeb": func(d map[string]any) map[string]any {
 		c := make(map[string]any, len(d)+1)
 		for k, v := range d {
